@@ -27,9 +27,10 @@ static void defaults(all_t *a)
   memset(a, 0, sizeof(*a));
   a->can.bitrate = LND_CAN_BITRATE_DEFAULT;
   a->can.mode = LND_CAN_MODE_DEFAULT;
-  a->can.heartbeat = true;
+  a->can.heartbeat = false;  // the heartbeat frame is rusEFI-specific; keep it off a MegaSquirt bus
   a->can.demo = NDASH_DEMO != 0;
   a->display.brightness = LND_BRIGHTNESS_DEFAULT_PCT;
+  a->display.temp = LND_TEMP_F;
   a->log.mode = LND_LOG_MANUAL;
   strlcpy(a->log.signal, "rpm", sizeof(a->log.signal));
   a->log.value = 500.0f;

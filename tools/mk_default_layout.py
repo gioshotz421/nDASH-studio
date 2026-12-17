@@ -51,22 +51,18 @@ ATM = 101.325
 # Warnings (amber) colour the number, limits (red) fill the panel of a tile.
 SIGNALS = [
     dict(name="rpm", title="RPM", unit="rpm", min=0, max=8000, decimals=0,
-         zones=[zone(6000, 6500, AMBER, False), zone(6500, 8000, RED)]),
-    dict(name="speed", title="SPEED", unit="km/h", min=0, max=240, decimals=0),
+         zones=[zone(5700, 6100, AMBER, False), zone(6100, 8000, RED)]),
+    dict(name="speed", title="SPEED", unit="mph", min=0, max=160, decimals=0),
     dict(name="map", title="MAP", unit="kPa", pressure="abs", min=0, max=250, decimals=0),
     # the same MAP shown against the atmosphere; the range starts at -1 bar so that the dial labels are round numbers
     dict(name="boost", title="BOOST", unit="bar", pressure="boost", min=round(ATM - 100, 3), max=round(ATM + 150, 3),
          decimals=2, zones=[zone(round(ATM + 100, 3), round(ATM + 130, 3), AMBER, False), zone(round(ATM + 130, 3), round(ATM + 150, 3), RED)]),
     dict(name="coolant", title="COOLANT", unit="°C", min=0, max=140, decimals=0, temp=True,
          zones=[zone(95, 102, AMBER, False), zone(102, 140, RED)]),
-    dict(name="oil_press", title="OIL PRESS", unit="kPa", min=0, max=600, decimals=0,
-         zones=[zone(0, 100, RED), zone(100, 180, AMBER, False)]),
-    dict(name="oil_temp", title="OIL TEMP", unit="°C", min=0, max=160, decimals=0, temp=True,
-         zones=[zone(100, 110, AMBER, False), zone(110, 160, RED)]),
     dict(name="iat", title="INTAKE", unit="°C", min=-40, max=120, decimals=0, temp=True,
          zones=[zone(45, 60, AMBER, False), zone(60, 120, RED)]),
-    dict(name="fuel_press", title="FUEL PRESS", unit="kPa", min=0, max=600, decimals=0,
-         zones=[zone(0, 200, RED), zone(200, 250, AMBER, False)]),
+    dict(name="tps", title="THROTTLE", unit="%", min=0, max=100, decimals=0),
+    dict(name="adv", title="TIMING", unit="deg", min=-10, max=50, decimals=1),
     dict(name="afr", title="AFR", unit="", min=10, max=20, decimals=1,
          zones=[zone(10, 11, AMBER, False), zone(15.5, 20, RED)]),
     dict(name="vbat", title="BATTERY", unit="V", min=8, max=16, decimals=1,
@@ -111,10 +107,10 @@ def screens():
 
     # 1. Main (style A): a tachometer with a picture needle in the middle, a shift light on top, five tiles on each side.
     # Left: what to watch while driving, right: the engine. 12 live widgets.
-    left = [("speed", ACC_NEUTRAL, {}), ("coolant", ACC_TEMP, {}), ("oil_temp", ACC_TEMP, {}),
-            ("oil_press", ACC_PRESS, BAR_UNIT), ("fuel_level", ACC_ELEC, {})]
-    right = [("boost", ACC_PRESS, {}), ("afr", ACC_MIX, {}), ("iat", ACC_TEMP, {}),
-             ("fuel_press", ACC_PRESS, BAR_UNIT), ("vbat", ACC_ELEC, {})]
+    left = [("speed", ACC_NEUTRAL, {}), ("coolant", ACC_TEMP, {}), ("iat", ACC_TEMP, {}),
+            ("tps", ACC_NEUTRAL, {}), ("fuel_level", ACC_ELEC, {})]
+    right = [("map", ACC_PRESS, {}), ("afr", ACC_MIX, {}), ("adv", ACC_MIX, {}),
+             ("rpm", ACC_NEUTRAL, {}), ("vbat", ACC_ELEC, {})]
     w = [dict(type="segments", x=0, y=4, w=800, h=22, signal="rpm", count=14, gap=4, start=3000, end=8000, zone_color=True),
          dict(type="dial", x=180, y=32, w=440, signal="rpm", label_div=1000, bg_color="#101214", bezel_color=EDGE,
               tick_color=TEXT, minor_color="#808a96", label_color=TEXT, ct_color=DIM, bg_image="bg_carbon.bin",
@@ -128,10 +124,10 @@ def screens():
     # 2. Tuning (style B): boost and mixture gauges with picture needles on a plain dark disc (no background picture: it was 14 fps with two), four tiles.
     # The boost scale is -1.0 .. 1.5 bar from the bottom clockwise (the number in the free bottom right quarter); the
     # mixture scale 10 .. 20 is turned so that 15 stands straight up (the number at the bottom centre).
-    w = [dial_b(10, 8, "boost", ticks=26, major_every=5, center_text="BOOST", cv_dx=70, cv_dy=75, ct_dx=70, ct_dy=118),
+    w = [dial_b(10, 8, "tps", ticks=21, major_every=4, center_text="THROTTLE", cv_dx=70, cv_dy=75, ct_dx=70, ct_dy=118),
          dial_b(410, 8, "afr", rotation=135, ticks=21, major_every=2, center_text="AFR", cv_dy=95, ct_dy=138)]
     # the rpm tile shows hundreds: the last digits of a fast signal would only flicker
-    for i, (sig, ex) in enumerate([("rpm", dict(round=100)), ("map", {}), ("fuel_press", BAR_UNIT), ("coolant", {})]):
+    for i, (sig, ex) in enumerate([("rpm", dict(round=100)), ("map", {}), ("adv", {}), ("coolant", {})]):
         w.append(tile_b(10 + 197 * i, 396, sig, h=80, title_font="14", unit_font="14", **ex))   # small captions: the number is the point
     s.append(dict(bg_color=BG, widgets=w))
 
@@ -146,22 +142,13 @@ def screens():
               border_color=B_EDGE, radius=6, bg_opa=255, zone_color=True, mark_step=1000, mark_div=1000,
               mark_font="jura_24", mark_color=B_DIM, mark_gap=8),
          dict(type="value", x=200, y=y0, w=400, signal="speed", font="seg7_120", color=B_TEXT),
-         dict(type="text", x=358, y=y0 + 98 + gap, text="km/h", font="jura_36", color=B_DIM)]
+         dict(type="text", x=358, y=y0 + 98 + gap, text="mph", font="jura_36", color=B_DIM)]
     for i, sig in enumerate(["coolant", "fuel_level", "vbat"]):
         w.append(tile_b(600, 173 + 103 * i, sig))
-    for i, (sig, ex) in enumerate([("oil_press", BAR_UNIT), ("oil_temp", {})]):
+    for i, (sig, ex) in enumerate([("iat", {}), ("afr", {})]):
         w.append(tile_b(200 + 200 * i, 379, sig, **ex))
     s.append(dict(bg_color=BG, widgets=w))
 
-    # 4. PDM (style A): the 16 channels of the power distribution module as a 4 x 4 grid of switches
-    # (a tap turns a channel on/off). The names come from the PDM page of the web interface; the
-    # screen is dead weight until the PDM is enabled there.
-    w = []
-    for n in range(16):
-        w.append(dict(type="pdm", x=4 + 199 * (n % 4), y=4 + 117 * (n // 4), w=194, h=112, channel=n + 1,
-                      font="orbitron_36", color=TEXT, bg_color=PANEL, border_w=1, border_color=EDGE, radius=10,
-                      name_font="20", name_color=DIM, on_color=ACC_ELEC, off_color="#4a545f", err_color=RED))
-    s.append(dict(bg_color=BG, widgets=w))
     return s
 
 
@@ -199,7 +186,6 @@ def main():
 //   1. Main   (style A) a tachometer with a picture needle and a shift light, five tiles on each side
 //   2. Tuning (style B) two analog gauges (boost, mixture) with neon needles and four tiles
 //   3. Drive  (style B) the rpm bar, the speed in big digits, five identical tiles in the bottom right corner
-//   4. PDM    (style A) the 16 channels of the power distribution module as switches (the PDM page of the web)
 // Colour zones are examples: set the limits of the engine on the "Signals" tab of the editor. A red zone fills the
 // panel of a tile, an amber one ("fill": false) colours the number.
 // Pressures: MAP and boost follow the pressure units of the settings; the sensors are shown in bar (value / 100).
