@@ -13,6 +13,7 @@
 #include "board.h"
 #include "can_map.h"
 #include "can_task.h"
+#include "sensors_task.h"
 #include "cJSON.h"
 #include "conf.h"
 #include "esp_app_desc.h"
@@ -1790,6 +1791,99 @@ static esp_err_t pdm_set_handler(httpd_req_t *req)
 // ---------------------------------------------------------------------------
 // Brightness and the Wi-Fi network
 // ---------------------------------------------------------------------------<system>167 lines read from file starting from line 1. Total lines in file: 166. Requested range complete. Effective max_chars: 100000. End of file reached.</system>
+// ---------------------------------------------------------------------------
+// Fuel level calibration (sensors_task.c)
+// ---------------------------------------------------------------------------
+static esp_err_t fuel_get_handler(httpd_req_t *req)
+{
+  lnd_fuel_status_t f;
+  lnd_fuel_get_status(&f);
+  char buf[512];
+  int n = snprintf(buf, sizeof(buf),
+                   "{\"present\":%s,\"sensor_ok\":%s,\"volts\":%.3f,\"volts_fast\":%.3f,\"calibrated\":%s,\"pct\":%.1f,"
+                   "\"tank\":%.1f,\"pullup\":%.0f,\"slots\":[",
+                   f.present ? "true" : "false", f.sensor_ok ? "true" : "false", (double)f.volts, (double)f.volts_fast,
+                   f.calibrated ? "true" : "false", (double)f.pct, (double)f.tank_gal, (double)f.pullup_ohm);
+  for (int i = 0; i < LND_FUEL_SLOTS && n < (int)sizeof(buf) - 80; i++)
+  {
+    n += snprintf(buf + n, sizeof(buf) - (size_t)n, "%s{\"set\":%s,\"volts\":%.3f,\"pct\":%.1f}", i ? "," : "",
+                  f.slots[i].set ? "true" : "false", (double)f.slots[i].volts, (double)f.slots[i].pct);
+  }
+  snprintf(buf + n, sizeof(buf) - (size_t)n, "]}");
+  return send_json(req, buf);
+}
+
+// {"slot":0..2, "capture":true, "pct":0}  or  {"slot":0, "volts":1.23, "pct":0}  or  {"slot":0, "delete":true}
+// {"clear":true}  {"tank":15.7}  {"pullup":220}
+static esp_err_t fuel_post_handler(httpd_req_t *req)
+{
+  if (!check_auth(req))
+  {
+    return ESP_OK;
+  }
+  char *body = recv_body(req, 256);
+  if (body == NULL)
+  {
+    return ESP_OK;
+  }
+  cJSON *j = cJSON_Parse(body);
+  free(body);
+  if (j == NULL)
+  {
+    return send_text_err(req, "400 Bad Request", "Invalid JSON");
+  }
+  esp_err_t err = ESP_OK;
+  const cJSON *v;
+  if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "clear")))
+  {
+    lnd_fuel_clear_all();
+  }
+  else if ((v = cJSON_GetObjectItemCaseSensitive(j, "tank")) != NULL && cJSON_IsNumber(v))
+  {
+    lnd_fuel_set_tank((float)v->valuedouble);
+  }
+  else if ((v = cJSON_GetObjectItemCaseSensitive(j, "pullup")) != NULL && cJSON_IsNumber(v))
+  {
+    lnd_fuel_set_pullup((float)v->valuedouble);
+  }
+  else
+  {
+    const cJSON *slot = cJSON_GetObjectItemCaseSensitive(j, "slot");
+    if (!cJSON_IsNumber(slot))
+    {
+      err = ESP_ERR_INVALID_ARG;
+    }
+    else if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "delete")))
+    {
+      err = lnd_fuel_clear_point((int)slot->valuedouble);
+    }
+    else
+    {
+      const cJSON *pct = cJSON_GetObjectItemCaseSensitive(j, "pct");
+      const cJSON *volts = cJSON_GetObjectItemCaseSensitive(j, "volts");
+      const bool capture = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "capture"));
+      if (!cJSON_IsNumber(pct) || (!capture && !cJSON_IsNumber(volts)))
+      {
+        err = ESP_ERR_INVALID_ARG;
+      }
+      else
+      {
+        err = lnd_fuel_set_point((int)slot->valuedouble, capture, capture ? 0.0f : (float)volts->valuedouble, (float)pct->valuedouble);
+      }
+    }
+  }
+  cJSON_Delete(j);
+  if (err == ESP_ERR_INVALID_STATE)
+  {
+    return send_text_err(req, "400 Bad Request", "That point does not fit the others: the fuel level has to rise (or fall) steadily with the voltage");
+  }
+  if (err != ESP_OK)
+  {
+    return send_text_err(req, "400 Bad Request", "Bad value, or the sender voltage is out of range (open or shorted wire, or the ADS1115 is not found)");
+  }
+  return send_json(req, JSON_OK);
+}
+
 static esp_err_t display_get_handler(httpd_req_t *req)
 {
   lnd_display_settings_t d;
@@ -2019,6 +2113,8 @@ static void start_http_server(void)
       {.uri = "/api/log/files", .method = HTTP_GET, .handler = log_files_handler},
       {.uri = "/api/log/delete", .method = HTTP_POST, .handler = log_delete_handler},
       {.uri = "/log/*", .method = HTTP_GET, .handler = log_download_handler},
+      {.uri = "/api/fuel", .method = HTTP_GET, .handler = fuel_get_handler},
+      {.uri = "/api/fuel", .method = HTTP_POST, .handler = fuel_post_handler},
       {.uri = "/api/display", .method = HTTP_GET, .handler = display_get_handler},
       {.uri = "/api/display", .method = HTTP_POST, .handler = display_post_handler},
       {.uri = "/api/wifi", .method = HTTP_GET, .handler = wifi_get_handler},

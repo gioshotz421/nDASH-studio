@@ -9,8 +9,8 @@
       1,
       0.67
     ],
-    "axle": 3.27,
-    "tire": 25.7
+    "axle": 3.73,
+    "tire": 25.6
   },
   "screens": [
     {
@@ -42,14 +42,14 @@
           "g6": "#a349a4",
           "look": "dots",
           "pal": "classic",
-          "count": 12,
+          "count": 16,
           "wl": null,
           "cl": null,
           "wh": 5700,
           "ch_": 6100,
           "gate": "",
           "gv": 0,
-          "start": 4000,
+          "start": 3000,
           "shift": 5800
         },
         {
@@ -170,6 +170,76 @@
           "max": 160,
           "dec": 0,
           "color": "#ffffff",
+          "fill": "#0d1014",
+          "style": "curve",
+          "fm": "solid",
+          "dir": "ltr",
+          "g1": "#1ea7e8",
+          "g2": "#22b14c",
+          "g3": "#fff200",
+          "g4": "#ff7f27",
+          "g5": "#ed1c24",
+          "g6": "#a349a4",
+          "look": "dots",
+          "pal": "classic",
+          "count": 12,
+          "wl": null,
+          "cl": null,
+          "wh": null,
+          "ch_": null,
+          "gate": "",
+          "gv": 0,
+          "start": 4000,
+          "shift": 5900
+        },
+        {
+          "id": "w115",
+          "type": "vbar",
+          "ch": "fuel",
+          "x": 685,
+          "y": 90,
+          "w": 90,
+          "h": 245,
+          "label": "Fuel",
+          "min": 0,
+          "max": 100,
+          "dec": 0,
+          "color": "#ffae00",
+          "fill": "#0d1014",
+          "style": "curve",
+          "fm": "solid",
+          "dir": "ltr",
+          "g1": "#1ea7e8",
+          "g2": "#22b14c",
+          "g3": "#fff200",
+          "g4": "#ff7f27",
+          "g5": "#ed1c24",
+          "g6": "#a349a4",
+          "look": "dots",
+          "pal": "classic",
+          "count": 12,
+          "wl": 20,
+          "cl": 10,
+          "wh": null,
+          "ch_": null,
+          "gate": "",
+          "gv": 0,
+          "start": 4000,
+          "shift": 5900
+        },
+        {
+          "id": "w116",
+          "type": "vbar",
+          "ch": "tps",
+          "x": 25,
+          "y": 90,
+          "w": 90,
+          "h": 245,
+          "label": "Throttle",
+          "min": 0,
+          "max": 100,
+          "dec": 0,
+          "color": "#37ff00",
           "fill": "#0d1014",
           "style": "curve",
           "fm": "solid",
@@ -555,7 +625,7 @@
       "bg": "#000000",
       "items": [
         {
-          "id": "w52",
+          "id": "w32",
           "type": "lamp",
           "ch": "left",
           "x": 10,
@@ -590,7 +660,7 @@
           "shift": 5900
         },
         {
-          "id": "w54",
+          "id": "w34",
           "type": "lamp",
           "ch": "right",
           "x": 745,
@@ -625,7 +695,7 @@
           "shift": 5900
         },
         {
-          "id": "w118",
+          "id": "w36",
           "type": "sweep",
           "ch": "rpm",
           "x": 0,
@@ -652,15 +722,15 @@
           "count": 12,
           "wl": null,
           "cl": null,
-          "wh": 5700,
-          "ch_": 6100,
+          "wh": 4500,
+          "ch_": 5800,
           "gate": "",
           "gv": 0,
           "start": 4000,
           "shift": 5900
         },
         {
-          "id": "w119",
+          "id": "w38",
           "type": "number",
           "ch": "rpm",
           "x": 10,
@@ -695,7 +765,7 @@
           "shift": 5900
         },
         {
-          "id": "w120",
+          "id": "w40",
           "type": "number",
           "ch": "speed",
           "x": 515,
@@ -730,7 +800,7 @@
           "shift": 5900
         },
         {
-          "id": "w121",
+          "id": "w42",
           "type": "number",
           "ch": "gear",
           "x": 330,
@@ -765,7 +835,7 @@
           "shift": 5900
         },
         {
-          "id": "w122",
+          "id": "w44",
           "type": "arc",
           "ch": "clt",
           "x": 80,
@@ -800,7 +870,7 @@
           "shift": 5900
         },
         {
-          "id": "w123",
+          "id": "w46",
           "type": "arc",
           "ch": "fuel",
           "x": 600,
@@ -835,7 +905,7 @@
           "shift": 5900
         },
         {
-          "id": "w124",
+          "id": "w48",
           "type": "number",
           "ch": "afr",
           "x": 300,
@@ -870,7 +940,7 @@
           "shift": 5900
         },
         {
-          "id": "w125",
+          "id": "w50",
           "type": "number",
           "ch": "iat",
           "x": 300,
@@ -905,7 +975,7 @@
           "shift": 5900
         },
         {
-          "id": "w126",
+          "id": "w52",
           "type": "number",
           "ch": "map",
           "x": 395,
@@ -940,7 +1010,7 @@
           "shift": 5900
         },
         {
-          "id": "w127",
+          "id": "w54",
           "type": "number",
           "ch": "batt",
           "x": 300,
@@ -1003,17 +1073,17 @@
           "g4": "#ff7f27",
           "g5": "#ed1c24",
           "g6": "#a349a4",
-          "look": "dots",
+          "look": "center",
           "pal": "classic",
-          "count": 12,
+          "count": 20,
           "wl": null,
           "cl": null,
           "wh": 5700,
           "ch_": 6100,
           "gate": "",
           "gv": 0,
-          "start": 4000,
-          "shift": 5900
+          "start": 3500,
+          "shift": 5500
         },
         {
           "id": "w58",
@@ -1324,7 +1394,7 @@
           "g4": "#ff7f27",
           "g5": "#ed1c24",
           "g6": "#a349a4",
-          "look": "dots",
+          "look": "center",
           "pal": "classic",
           "count": 20,
           "wl": null,
@@ -1333,8 +1403,8 @@
           "ch_": 6100,
           "gate": "",
           "gv": 0,
-          "start": 4000,
-          "shift": 5900
+          "start": 3000,
+          "shift": 5500
         },
         {
           "id": "w76",

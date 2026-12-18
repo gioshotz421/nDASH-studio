@@ -247,9 +247,19 @@ typedef struct {
   lnd_widget_t widgets[LND_LAYOUT_MAX_WIDGETS];
 } lnd_screen_t;
 
+// Gear detection settings ("gear": {"ratios": [3.37, 1.99, 1.33, 1, 0.67], "axle": 3.73, "tire": 25.6}).
+#define LND_GEAR_MAX 8
+typedef struct {
+  uint8_t count;
+  float ratios[LND_GEAR_MAX];
+  float axle;
+  float tire;  // diameter, inches
+} lnd_gear_cfg_t;
+
 typedef struct {
   uint8_t signal_count;
   lnd_signal_def_t signals[LND_LAYOUT_MAX_SIGNALS];
+  lnd_gear_cfg_t gear;
   uint8_t count; // screens
   lnd_screen_t screens[LND_UI_MAX_SCREENS];
 } lnd_layout_t;
@@ -260,6 +270,9 @@ const lnd_signal_def_t *lnd_layout_find_signal(const lnd_layout_t *l, const char
 // Reads the layout from NVS, takes the built-in one if there is none or it is
 // broken. Call after nvs_flash_init().
 void lnd_layout_init(void);
+
+// The gear settings of the current layout (T-45, 3.73, 25.6 in tire if the layout has none).
+void lnd_layout_get_gear(lnd_gear_cfg_t *out);
 
 // A copy of the current layout (it can change on the fly, do not keep a pointer).
 // The structure is big: put it on the heap.

@@ -574,6 +574,38 @@ static bool parse(const char *json, lnd_layout_t *l)
     return false;
   }
 
+  // gear detection settings (defaults: a T-45 with 3.73 gears and a 275/35R18 tire)
+  {
+    static const float t45[5] = {3.37f, 1.99f, 1.33f, 1.0f, 0.67f};
+    memcpy(l->gear.ratios, t45, sizeof(t45));
+    l->gear.count = 5;
+    l->gear.axle = 3.73f;
+    l->gear.tire = 25.6f;
+    const cJSON *gj = cJSON_GetObjectItemCaseSensitive(root, "gear");
+    if (cJSON_IsObject(gj))
+    {
+      get_float(gj, "axle", &l->gear.axle);
+      get_float(gj, "tire", &l->gear.tire);
+      const cJSON *ra = cJSON_GetObjectItemCaseSensitive(gj, "ratios");
+      if (cJSON_IsArray(ra))
+      {
+        int n = 0;
+        const cJSON *r;
+        cJSON_ArrayForEach(r, ra)
+        {
+          if (n < LND_GEAR_MAX && cJSON_IsNumber(r) && r->valuedouble > 0.1)
+          {
+            l->gear.ratios[n++] = (float)r->valuedouble;
+          }
+        }
+        if (n > 0)
+        {
+          l->gear.count = (uint8_t)n;
+        }
+      }
+    }
+  }
+
   const cJSON *sigs = cJSON_GetObjectItemCaseSensitive(root, "signals");
   const cJSON *it;
   cJSON_ArrayForEach(it, sigs)
@@ -711,6 +743,13 @@ void lnd_layout_copy(lnd_layout_t *out)
 {
   xSemaphoreTake(s_mutex, portMAX_DELAY);
   *out = s_layout;
+  xSemaphoreGive(s_mutex);
+}
+
+void lnd_layout_get_gear(lnd_gear_cfg_t *out)
+{
+  xSemaphoreTake(s_mutex, portMAX_DELAY);
+  *out = s_layout.gear;
   xSemaphoreGive(s_mutex);
 }
 

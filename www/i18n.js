@@ -104,7 +104,7 @@ const ND_I18N = {
     can_dlc: 'DLC', can_data: 'Data', can_period: 'Period', can_count: 'Frames', can_mapped: 'In the table',
     can_sniffer_empty: 'No frames yet: check the bus connection, bit rate and mode.',
 
-    title_pdm: 'nDash - PDM', nav_pdm: 'PDM',
+    title_pdm: 'nDash - PDM', nav_pdm: 'PDM', nav_fuel: 'Fuel',
     pdm_cfg: 'PDM (power distribution module)', pdm_enable: 'Listen to the PDM and allow switching',
     pdm_base: 'Base CAN ID (0x.. or decimal)', pdm_timeout: 'No-data timeout, ms',
     pdm_hint: 'The frames of the PDM16: the system frame is the base ID, the channels are base+1 .. base+16, the commands go to base+17. Switching needs the "normal" CAN mode on the CAN page. The switches on the dash are the "PDM channel" widgets of the screens.',
@@ -286,7 +286,7 @@ const ND_I18N = {
     can_dlc: 'DLC', can_data: 'Данные', can_period: 'Период', can_count: 'Кадров', can_mapped: 'В таблице',
     can_sniffer_empty: 'Кадров пока нет: проверьте подключение к шине, скорость и режим.',
 
-    title_pdm: 'nDash - PDM', nav_pdm: 'PDM',
+    title_pdm: 'nDash - PDM', nav_pdm: 'PDM', nav_fuel: 'Fuel',
     pdm_cfg: 'PDM (блок распределения питания)', pdm_enable: 'Слушать PDM и разрешить переключение',
     pdm_base: 'Базовый CAN ID (0x.. или десятичный)', pdm_timeout: 'Таймаут «нет данных», мс',
     pdm_hint: 'Кадры PDM16: системный кадр — базовый ID, каналы — base+1 .. base+16, команды уходят на base+17. Для переключения каналов на странице CAN должен стоять режим «normal». Переключатели на dash — это виджеты «Канал PDM» на экранах.',

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>nDash - Fuel</title>
+  <link rel="stylesheet" href="/bootstrap.min.css">
+  <link rel="stylesheet" href="/fontawesome/css/all.min.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="nav"></div>
+<div class="container-fluid py-3 px-3 px-lg-4">
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <div class="card h-100">
+        <div class="card-header">Fuel level now</div>
+        <div class="card-body">
+          <div class="display-4 mb-1"><span id="pct">--</span><small class="fs-5"> %</small></div>
+          <div class="text-muted mb-3" id="gal"></div>
+          <dl class="kv">
+            <dt>Sender voltage (smoothed)</dt><dd id="volts">-</dd>
+            <dt>Sender voltage (live)</dt><dd id="vfast">-</dd>
+            <dt>Sender resistance</dt><dd id="ohms">-</dd>
+            <dt>ADS1115</dt><dd id="chip">-</dd>
+          </dl>
+          <div class="alert alert-warning py-2 d-none" id="warn"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="card h-100">
+        <div class="card-header">Calibration points</div>
+        <div class="card-body">
+          <p class="small text-muted">Two points are enough (empty and full). A third (half) makes the middle of the tank more accurate. For each point, either <b>capture</b> the sender as it is right now, or type the voltage (or the sender resistance in ohms) and the fuel level it stands for. Keep the car still and level when you capture.</p>
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-4"><label class="form-label small" for="tank">Tank size, gallons</label><input class="form-control" id="tank" type="number" step="0.1" min="2" max="60"></div>
+            <div class="col-6 col-md-4"><label class="form-label small" for="pullup">Pull-up resistor, ohms</label><input class="form-control" id="pullup" type="number" step="1" min="1"></div>
+            <div class="col-12 col-md-4 d-flex align-items-end"><button class="btn btn-outline-secondary w-100" id="saveTank">Save tank and resistor</button></div>
+          </div>
+          <div id="slots"></div>
+          <button class="btn btn-outline-danger mt-2" id="clear">Erase all points</button>
+          <div class="form-text mt-2">Ohms are worked out as pull-up x V / (3.3 - V), which only fits the wiring guide's circuit 6 (3.3V through the pull-up, the sender to ground). With any other circuit, capture or type volts.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/i18n.js"></script>
+<script src="/nd.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const NAMES = ['Empty', 'Half', 'Full'];
+const PCT0 = [0, 50, 100];
+let st = null, built = false;
+
+function ohmsOf(v, pu) { return v > 0.01 && v < 3.28 ? pu * v / (3.3 - v) : null; }
+function voltsOf(r, pu) { return 3.3 * r / (pu + r); }
+
+function build() {
+  $('slots').innerHTML = NAMES.map((n, i) => `
+    <div class="border rounded p-2 mb-2" data-slot="${i}">
+      <div class="d-flex align-items-center gap-2 mb-2"><b>${n}</b><span class="small text-muted" id="sv${i}"></span>
+        <button class="btn btn-sm btn-accent ms-auto" data-cap="${i}">Capture now</button>
+        <button class="btn btn-sm btn-outline-secondary" data-del="${i}">Remove</button></div>
+      <div class="row g-2">
+        <div class="col-6 col-md-3"><label class="form-label small">Level, %</label><input class="form-control form-control-sm" data-f="pct" type="number" step="0.1" min="0" max="100" value="${PCT0[i]}"></div>
+        <div class="col-6 col-md-3"><label class="form-label small">...or gallons left</label><input class="form-control form-control-sm" data-f="gal" type="number" step="0.1" min="0" placeholder="gal"></div>
+        <div class="col-6 col-md-3"><label class="form-label small">Volts at ADS1115</label><input class="form-control form-control-sm" data-f="volts" type="number" step="0.001" min="0" max="3.3"></div>
+        <div class="col-6 col-md-3"><label class="form-label small">...or ohms</label><input class="form-control form-control-sm" data-f="ohms" type="number" step="0.1" min="0"></div>
+      </div>
+      <button class="btn btn-sm btn-outline-light mt-2" data-typed="${i}">Save typed values</button>
+    </div>`).join('');
+  built = true;
+}
+const row = (i) => document.querySelector(`[data-slot="${i}"]`);
+const fld = (i, k) => row(i).querySelector(`[data-f="${k}"]`);
+
+function pctFor(i) {
+  const gal = fld(i, 'gal').value;
+  if (gal !== '') return Math.max(0, Math.min(100, Number(gal) / st.tank * 100));
+  return Number(fld(i, 'pct').value);
+}
+
+async function post(body, okMsg) {
+  const r = await api('POST', '/api/fuel', body);
+  toast(r.ok ? okMsg : (typeof r.data === 'string' ? r.data : 'Failed'), r.ok);
+  poll();
+}
+
+async function poll() {
+  const r = await api('GET', '/api/fuel');
+  if (!r.ok) return;
+  st = r.data;
+  if (!built) { build(); $('tank').value = st.tank; $('pullup').value = st.pullup; wire(); }
+  $('pct').textContent = st.calibrated && st.sensor_ok ? Math.round(st.pct) : '--';
+  $('gal').textContent = st.calibrated && st.sensor_ok ? `about ${(st.pct * st.tank / 100).toFixed(1)} gal of ${st.tank}` : (st.calibrated ? '' : 'Not calibrated yet: add at least two points.');
+  $('volts').textContent = st.present ? st.volts.toFixed(3) + ' V' : '-';
+  $('vfast').textContent = st.present ? st.volts_fast.toFixed(3) + ' V' : '-';
+  const o = st.present ? ohmsOf(st.volts_fast, st.pullup) : null;
+  $('ohms').textContent = o === null ? '-' : o.toFixed(1) + ' \u03a9 (circuit 6 only)';
+  $('chip').textContent = st.present ? 'found at 0x48' : 'not found: check the 4 wires (VCC, GND, SDA, SCL) and the address pin';
+  const w = $('warn');
+  if (st.present && !st.sensor_ok) { w.textContent = 'The sender voltage is out of range: the wire is open (near 3.3 V) or shorted to ground (near 0 V). The gauge shows -- until it is back.'; w.classList.remove('d-none'); }
+  else w.classList.add('d-none');
+  st.slots.forEach((s, i) => { $('sv' + i).textContent = s.set ? `saved: ${s.volts.toFixed(3)} V = ${s.pct.toFixed(1)} %` : 'not set'; });
+}
+
+function wire() {
+  $('saveTank').onclick = async () => { await post({ tank: Number($('tank').value) }, 'Saved'); await post({ pullup: Number($('pullup').value) }, 'Saved'); };
+  $('clear').onclick = () => post({ clear: true }, 'All points erased');
+  document.querySelectorAll('[data-cap]').forEach((b) => b.onclick = () => { const i = +b.dataset.cap; post({ slot: i, capture: true, pct: pctFor(i) }, NAMES[i] + ' point captured'); });
+  document.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => post({ slot: +b.dataset.del, delete: true }, 'Removed'));
+  document.querySelectorAll('[data-typed]').forEach((b) => b.onclick = () => {
+    const i = +b.dataset.typed;
+    let v = fld(i, 'volts').value, o = fld(i, 'ohms').value;
+    if (v === '' && o !== '') v = voltsOf(Number(o), st.pullup);
+    if (v === '') { toast('Type the volts or the ohms first', false); return; }
+    post({ slot: i, volts: Number(v), pct: pctFor(i) }, NAMES[i] + ' point saved');
+  });
+}
+
+navbar('/fuel.html');
+poll();
+setInterval(poll, 1000);
+</script>
+</body>
+</html>

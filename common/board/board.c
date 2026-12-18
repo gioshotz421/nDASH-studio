@@ -127,6 +127,12 @@ static void backlight_init(void)
   ESP_ERROR_CHECK(ledc_channel_config(&channel_cfg));
 }
 
+// The I2C bus the touch panel, the IO expander and external chips (ADS1115) share.
+void *lnd_board_i2c_bus(void)
+{
+  return (void *)s_i2c_bus;
+}
+
 void lnd_board_init(void)
 {
   gpio_config_t btn = {

@@ -343,6 +343,9 @@ extern "C" {
 // it by the ui task.
 void lnd_board_init(void);
 
+// The shared I2C bus (an i2c_master_bus_handle_t), valid after lnd_board_init(); NULL before.
+void *lnd_board_i2c_bus(void);
+
 // Handles for esp_lvgl_port. The touch handle is NULL if the controller did not
 // answer (the UI then simply has no touch).
 esp_lcd_panel_handle_t lnd_board_lcd_panel(void);

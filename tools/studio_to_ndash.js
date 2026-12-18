@@ -133,6 +133,8 @@
     });
     if (screens.length > 8) warn.push(`${screens.length} screens, the dash allows 8`);
     const layout = {version: 1, signals, screens};
+    const gr = doc.gear;
+    if (gr && Array.isArray(gr.ratios) && +gr.axle > 0 && +gr.tire > 0) layout.gear = {ratios: gr.ratios.map(Number).filter((x) => x > 0.1).slice(0, 8), axle: +gr.axle, tire: +gr.tire};
     const size = JSON.stringify(layout).length;
     if (size > 24576) warn.push(`layout is ${size} bytes, the dash stores up to 24576`);
     return {layout, warnings: warn, size};

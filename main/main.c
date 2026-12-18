@@ -8,6 +8,7 @@
 #include "logger_task.h"
 #include "media.h"
 #include "pdm.h"
+#include "sensors_task.h"
 #include "settings.h"
 #include "touch_task.h"
 #include "ui_task.h"
@@ -45,6 +46,7 @@ void app_main(void)
   lnd_touch_task_start();
   lnd_logger_task_start();  // the card is mounted on request or by the settings
   lnd_can_task_start();
+  lnd_sensors_task_start();  // fuel sender (ADS1115) and gear
   lnd_webcfg_task_start();  // the access point comes up on request
 
   // Everything is up: confirm the new firmware, otherwise a restart with rollback
