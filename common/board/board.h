@@ -129,21 +129,65 @@
 #define LND_LCD_PIN_DATA_B3     GPIO_NUM_17
 #define LND_LCD_PIN_DATA_B4     GPIO_NUM_10
 
-// timing and polarity
-#define LND_LCD_FREQ                12000000U
+// timing and polarity. NDASH_LCD_TIMING picks a variant while the 7" panel is being brought up:
+//   0 default   1 Waveshare ESP-IDF example (16 MHz, DE/PCLK idle low)   2 Waveshare's esp-panel library timing
+//   3 the default porches with DE/PCLK idle low
+#ifndef NDASH_LCD_TIMING
+#define NDASH_LCD_TIMING 0
+#endif
+#if NDASH_LCD_TIMING == 1
+#define LND_LCD_FREQ                16000000U
 #define LND_LCD_PCLK_ACTIVE_NEG     1
-#define LND_LCD_DE_IDLE_HIGH        1
-#define LND_LCD_PCLK_IDLE_HIGH      1
-
+#define LND_LCD_DE_IDLE_HIGH        0
+#define LND_LCD_PCLK_IDLE_HIGH      0
 #define LND_LCD_HSYNC_POLARITY      0
 #define LND_LCD_HSYNC_FRONT_PORCH   8
 #define LND_LCD_HSYNC_PULSE_WIDTH   4
 #define LND_LCD_HSYNC_BACK_PORCH    8
-
+#define LND_LCD_VSYNC_POLARITY      0
+#define LND_LCD_VSYNC_FRONT_PORCH   16
+#define LND_LCD_VSYNC_PULSE_WIDTH   4
+#define LND_LCD_VSYNC_BACK_PORCH    16
+#elif NDASH_LCD_TIMING == 2
+#define LND_LCD_FREQ                16000000U
+#define LND_LCD_PCLK_ACTIVE_NEG     1
+#define LND_LCD_DE_IDLE_HIGH        0
+#define LND_LCD_PCLK_IDLE_HIGH      0
+#define LND_LCD_HSYNC_POLARITY      0
+#define LND_LCD_HSYNC_FRONT_PORCH   48
+#define LND_LCD_HSYNC_PULSE_WIDTH   40
+#define LND_LCD_HSYNC_BACK_PORCH    40
+#define LND_LCD_VSYNC_POLARITY      0
+#define LND_LCD_VSYNC_FRONT_PORCH   13
+#define LND_LCD_VSYNC_PULSE_WIDTH   23
+#define LND_LCD_VSYNC_BACK_PORCH    32
+#elif NDASH_LCD_TIMING == 3
+#define LND_LCD_FREQ                12000000U
+#define LND_LCD_PCLK_ACTIVE_NEG     1
+#define LND_LCD_DE_IDLE_HIGH        0
+#define LND_LCD_PCLK_IDLE_HIGH      0
+#define LND_LCD_HSYNC_POLARITY      0
+#define LND_LCD_HSYNC_FRONT_PORCH   8
+#define LND_LCD_HSYNC_PULSE_WIDTH   4
+#define LND_LCD_HSYNC_BACK_PORCH    8
 #define LND_LCD_VSYNC_POLARITY      0
 #define LND_LCD_VSYNC_FRONT_PORCH   8
 #define LND_LCD_VSYNC_PULSE_WIDTH   4
 #define LND_LCD_VSYNC_BACK_PORCH    8
+#else
+#define LND_LCD_FREQ                12000000U
+#define LND_LCD_PCLK_ACTIVE_NEG     1
+#define LND_LCD_DE_IDLE_HIGH        1
+#define LND_LCD_PCLK_IDLE_HIGH      1
+#define LND_LCD_HSYNC_POLARITY      0
+#define LND_LCD_HSYNC_FRONT_PORCH   8
+#define LND_LCD_HSYNC_PULSE_WIDTH   4
+#define LND_LCD_HSYNC_BACK_PORCH    8
+#define LND_LCD_VSYNC_POLARITY      0
+#define LND_LCD_VSYNC_FRONT_PORCH   8
+#define LND_LCD_VSYNC_PULSE_WIDTH   4
+#define LND_LCD_VSYNC_BACK_PORCH    8
+#endif
 
 // touch
 #define LND_TOUCH_XMAX  LND_LCD_WIDTH - 1

@@ -49,6 +49,7 @@ endif()
 # On for ordinary development builds, tools/build_release.py turns it off.
 set(NDASH_UI_SHOW_FPS 1 CACHE STRING "Show the FPS / render time overlay (1 or 0)")
 set(NDASH_LAYOUT_BUILTIN 0 CACHE STRING "Ignore the saved layout and use the built-in one (1 or 0), for tests")
+set(NDASH_LCD_TIMING 0 CACHE STRING "Waveshare 7in panel timing variant for bring-up: 0 = default, 1..3 = alternatives")
 set(NDASH_DEMO 0 CACHE STRING "Feed the UI synthetic sweeping values instead of waiting for CAN (1 or 0)")
 
 # The version shown on screen and returned by the firmware comes from

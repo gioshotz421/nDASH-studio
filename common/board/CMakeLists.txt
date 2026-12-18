@@ -11,4 +11,5 @@ idf_component_register(SRCS "board.c" "ch422g.c"
 target_compile_definitions(${COMPONENT_LIB} PUBLIC
     "${NDASH_BOARD}=1"
     "NDASH_BOARD_NAME=\"${NDASH_BOARD}\""
+    "NDASH_LCD_TIMING=${NDASH_LCD_TIMING}"
 )
