@@ -25,15 +25,31 @@
   const SKIP = {left: 1, right: 1, high: 1};   // indicator lamps: no nDASH widget yet
   const f2c = (f) => Math.round(((f - 32) / 1.8) * 100) / 100;
   const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : d);
-  const VALUE_FONTS = [['blackops_96', 96, 0.82], ['russo_64', 64, 0.72], ['russo_40', 40, 0.72], ['russo_28', 28, 0.72], ['26', 26, 0.7], ['20', 20, 0.7]];
+  // Barlow Condensed (the Studio's face), baked into the firmware: barlowd_N = digits, barlow_N = Latin text.
+  // Metrics: lh line height, base baseline distance from the line bottom, adv digit advance, dh/dtop digit box.
+  const BM = {"barlow_14":{"lh":14,"base":3,"adv":6,"dh":9,"dtop":9},"barlow_16":{"lh":16,"base":3,"adv":7,"dh":11,"dtop":11},"barlow_18":{"lh":18,"base":3,"adv":8,"dh":12,"dtop":12},"barlow_20":{"lh":21,"base":4,"adv":9,"dh":15,"dtop":15},"barlow_24":{"lh":26,"base":5,"adv":11,"dh":18,"dtop":18},"barlow_28":{"lh":29,"base":5,"adv":13,"dh":20,"dtop":20},"barlow_34":{"lh":37,"base":8,"adv":15,"dh":24,"dtop":24},"barlowd_104":{"lh":75,"base":1,"adv":47,"dh":75,"dtop":74},"barlowd_118":{"lh":86,"base":1,"adv":53,"dh":86,"dtop":85},"barlowd_134":{"lh":97,"base":1,"adv":61,"dh":97,"dtop":96},"barlowd_150":{"lh":109,"base":2,"adv":68,"dh":108,"dtop":106},"barlowd_170":{"lh":124,"base":2,"adv":77,"dh":123,"dtop":121},"barlowd_30":{"lh":21,"base":0,"adv":14,"dh":21,"dtop":21},"barlowd_36":{"lh":25,"base":0,"adv":16,"dh":25,"dtop":25},"barlowd_42":{"lh":30,"base":0,"adv":19,"dh":30,"dtop":30},"barlowd_48":{"lh":34,"base":0,"adv":22,"dh":34,"dtop":34},"barlowd_56":{"lh":39,"base":0,"adv":25,"dh":39,"dtop":39},"barlowd_64":{"lh":48,"base":1,"adv":29,"dh":48,"dtop":47},"barlowd_72":{"lh":53,"base":1,"adv":33,"dh":53,"dtop":52},"barlowd_82":{"lh":60,"base":1,"adv":37,"dh":60,"dtop":59},"barlowd_92":{"lh":66,"base":1,"adv":42,"dh":66,"dtop":65}};
+  const SIZES = (pre) => Object.keys(BM).filter((k) => k.startsWith(pre)).map((k) => +k.slice(pre.length)).sort((a, b) => a - b);
+  const DSZ = SIZES('barlowd_'), TSZ = SIZES('barlow_');
+  const pick = (arr, px) => { let r = arr[0]; for (const v of arr) if (v <= px + 0.5) r = v; return r; };
+  const dig = (px) => 'barlowd_' + pick(DSZ, px);
+  const txf = (px) => 'barlow_' + pick(TSZ, px);
 
   function valueFont(w, h, chars) {
-    for (const [n, px, k] of VALUE_FONTS) if (px <= h * (h < 60 ? 0.5 : 0.66) && chars * px * k <= w - 16) return n;
-    return '20';
+    const want = Math.min(h * 0.72, w / Math.max(2.4, chars * 0.54));
+    let best = DSZ[0];
+    for (const v of DSZ) if (v <= want + 0.5 && chars * BM['barlowd_' + v].adv <= w - 12) best = v;
+    return 'barlowd_' + best;
   }
-  function textFont(w, h, len) {
-    for (const px of [48, 36, 26, 20, 14]) if (px <= h * 0.9 && len * px * 0.74 <= w) return String(px);
-    return '14';
+  // value_dy that puts the digits' centre at yc (px from the tile's top edge); the tile has a 1 px border
+  function valueDy(font, yc) {
+    const m = BM[font];
+    const baseline = yc + m.dtop - m.dh / 2;
+    return Math.max(-100, Math.min(100, Math.round(baseline - (m.lh - m.base) - 1)));
+  }
+  // title_dy from the bottom-left default so the caption's baseline sits at y (tile border 1 px, bottom gap 4 px)
+  function titleDy(font, h, baseline) {
+    const m = BM[font];
+    return Math.round((baseline - (m.lh - m.base) - 1) - (h - 2 - 4 - m.lh));
   }
 
   function convert(doc) {
@@ -81,7 +97,8 @@
         const c = ch(i.ch), x = Math.round(i.x), y = Math.round(i.y), W = Math.round(i.w), H = Math.round(i.h);
         const base = {x, y, w: W, h: H};
         if (i.type === 'text') {
-          w.push({type: 'text', x, y: y + Math.max(0, Math.round((H - 26) / 2)), text: String(i.label || '').slice(0, 40), font: textFont(W, H, String(i.label || '').length), color: hex(i.color, '#ffffff')});
+          const lab = String(i.label || '').slice(0, 40), px = Math.min(H * 0.85, W / Math.max(3, lab.length) * 2), tf = txf(px), m = BM[tf];
+          w.push({type: 'text', x, y: Math.round(y + H * 0.78 - (m.lh - m.base)), w: W, h: H, text: lab, font: tf, color: hex(i.color, '#ffffff')});
           continue;
         }
         if (!c) continue;
@@ -89,27 +106,26 @@
         if (i.dec !== undefined && +i.dec !== decOf[c.s]) common.decimals = +i.dec;
         if (i.type === 'number') {
           const chars = Math.max(2, Math.round(+i.max) >= 100 ? 3 : 2) + (+i.dec ? 2 : 0) + (c.s === 'rpm' ? 1 : 0);
+          const vf = valueFont(W, H, chars), cp = Math.min(24, H * 0.19), tfont = txf(cp);
           const t = Object.assign({type: 'tile'}, base, common, {
-            font: valueFont(W, H, chars), color: hex(i.color, '#ffffff'), bg_color: hex(i.fill, '#0d1014'), border_w: 1, border_color: '#272d36', radius: 8,
-            accent: 'none', title_font: H >= 100 ? '20' : '14', unit_font: H >= 100 ? '20' : '14', title_color: '#8d99a8', unit_color: '#8d99a8', zone_bg: true});
-          const lab = String(i.label || '').trim();
-          if (lab) t.text = lab.slice(0, 24); else t.show_title = false;
-          if (c.s === 'gear' || H < 60) t.show_unit = false;
-          const px = {blackops_96: 96, russo_64: 64, russo_40: 40, russo_28: 28, '26': 26, '20': 20}[t.font];
-          t.value_dy = Math.max(0, Math.min(100, Math.round((H - px * 1.2) / 2 - 18)));
+            font: vf, color: hex(i.color, '#ffffff'), bg_color: hex(i.fill, '#0d1014'), border_w: 1, border_color: '#272d36', radius: 8, pad: 0, align: 'center',
+            accent: 'none', title_font: tfont, title_color: '#8d99a8', show_unit: false, zone_bg: true});
+          const lab = String(i.label || '').toUpperCase(), un = c.unit && c.unit !== 'rpm' ? '  ' + c.unit : '';
+          if (lab.trim() || un.trim()) { t.text = (lab + un).slice(0, 24); t.title_dx = 11; t.title_dy = titleDy(tfont, H, Math.min(28, H * 0.22) + 2); } else t.show_title = false;
+          t.value_dy = valueDy(vf, H * 0.58);
           w.push(t);
         } else if (i.type === 'bar' || i.type === 'vbar') {
           w.push(Object.assign({type: 'bar'}, base, common, {vertical: i.type === 'vbar', color: hex(i.color, '#35d07f'), bg_color: hex(i.fill, '#0d1014'), border_w: 2, border_color: '#272d36', radius: 6}));
         } else if (i.type === 'arc') {
           const d = Math.min(W, H), big = d >= 200;
           w.push(Object.assign({type: 'dial'}, {x: x + Math.round((W - d) / 2), y: y + Math.round((H - d) / 2), w: d}, common, {
-            ticks: c.s === 'rpm' ? 14 : 11, major_every: c.s === 'rpm' ? 2 : 2, label_div: c.s === 'rpm' ? 1000 : 1, bezel_color: '#2b323b', tick_color: '#ffffff', label_color: '#ffffff', label_font: big ? '20' : '14',
-            bg_color: hex(i.fill, '#0d1014'), center_value: true, cv_font: big ? 'russo_40' : '20', cv_color: hex(i.color, '#ffffff'), center_text: String(i.label || '').slice(0, 15), ct_font: big ? '20' : '14', ct_color: '#8d99a8', zone_w: 14}));
+            ticks: c.s === 'rpm' ? 14 : 11, major_every: c.s === 'rpm' ? 2 : 2, label_div: c.s === 'rpm' ? 1000 : 1, bezel_color: '#2b323b', tick_color: '#ffffff', label_color: '#ffffff', label_font: big ? 'barlowd_36' : 'barlowd_30',
+            bg_color: hex(i.fill, '#0d1014'), center_value: true, cv_font: dig(d * 0.42 * 0.5 * 1.0 + (big ? 8 : 0)), cv_color: hex(i.color, '#ffffff'), center_text: String(i.label || '').slice(0, 15), ct_font: txf(d * 0.105), ct_color: '#8d99a8', zone_w: 14}));
         } else if (i.type === 'sweep') {
           const st = i.style || 'curve', mark = c.s === 'rpm', rtl = i.dir === 'rtl';
           const span = (+i.max - +i.min) || 1, bg = hex(sc.bg, '#000000');
           const lsz = st === 'hockey' ? Math.min(H * 0.16, W * 0.045) : st === 'ring' ? Math.min(W, H) * 0.485 * 0.15 : st === 'curve' || st === 'arch' ? H * 0.14 : Math.min(H * 0.19, W * 0.05);
-          const mf = ['48', '36', '26', '20', '14'].find((q) => +q <= lsz * 1.15) || '14';
+          const mf = dig(lsz * 1.25);
           let glow = hex(i.color, '#ffffff');
           if (glow === '#ffffff' && st === 'ring') glow = '#2b8cff';
           const sw = Object.assign({type: 'sweep'}, base, common, {style: st, fill: i.fm || 'solid', color: glow, bg_color: bg,
@@ -117,7 +133,7 @@
           if (rtl) sw.dir = 'rtl';
           if (i.ch_ !== null && i.ch_ !== undefined) sw.red_from = i.ch_;
           if (sw.fill === 'grad') for (let k = 1; k <= 6; k++) sw['g' + k] = hex(i['g' + k], '#ffffff');
-          if (st === 'ring') { const m = Math.min(W, H); sw.cv_font = m >= 300 ? 'russo_64' : m >= 200 ? 'russo_40' : 'russo_28'; sw.cv_color = '#ffffff'; }
+          if (st === 'ring') { const m = Math.min(W, H); sw.cv_font = dig(m * 0.22); sw.cv_color = '#ffffff'; }
           if (!mark) sw.mark_step = 0;
           w.push(sw);
         } else if (i.type === 'shift') {

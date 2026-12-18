@@ -251,6 +251,13 @@ static void build_value(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
 static void build_text(ui_screen_t *u, const lnd_widget_t *c)
 {
   lv_obj_t *t = label(u->scr, lnd_font_get(c->font), c->color, c->text);
+  if (c->w > 0)
+  {
+    // a width: the text is centred in it (the Studio's text boxes)
+    lv_obj_set_width(t, c->w);
+    lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_CLIP);
+  }
   lv_obj_set_pos(t, c->x, c->y);
 }
 

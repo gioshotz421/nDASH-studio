@@ -21,7 +21,11 @@ static const char *TAG = "fonts";
   X(michroma_24) X(michroma_36) \
   X(orbitron_24) X(orbitron_36) X(orbitron_56) X(orbitron_96) \
   X(russo_28) X(russo_40) X(russo_64) \
-  X(seg7_40) X(seg7_72) X(seg7_120)
+  X(seg7_40) X(seg7_72) X(seg7_120) \
+  X(barlow_14) X(barlow_16) X(barlow_18) X(barlow_20) X(barlow_24) X(barlow_28) \
+  X(barlow_34) X(barlowd_104) X(barlowd_118) X(barlowd_134) X(barlowd_150) X(barlowd_170) \
+  X(barlowd_30) X(barlowd_36) X(barlowd_42) X(barlowd_48) X(barlowd_56) X(barlowd_64) \
+  X(barlowd_72) X(barlowd_82) X(barlowd_92)
 
 #define DECLARE(n)                                                         \
   extern const uint8_t n##_start[] asm("_binary_" #n "_fnt_start");        \
