@@ -357,7 +357,7 @@ def build_one(board, version, skip_build, make_zip, clean):
             "-D", f"NDASH_BOARD={board}",
             "-D", f"NDASH_CONSOLE={CONSOLE.get(board, 'usb')}",
             "-D", "NDASH_UI_SHOW_FPS=0",       # no FPS overlay in a release
-            "-D", "NDASH_LOG_LEVEL=warn",      # a quiet console: the log is written by polling and costs CPU
+            "-D", "NDASH_LOG_LEVEL=" + ("info" if board == "WAVESHARE_S3_LCD7" else "warn"),  # warn = a quiet console (the log is written by polling and costs CPU); info on the 7" board while it is being brought up
             "-D", "NDASH_DEMO=0",              # real CAN data, not the sweeping demo
             "-D", "NDASH_LAYOUT_BUILTIN=0",    # the saved layout is used
             "build",
