@@ -204,7 +204,7 @@
 // The layout, the settings and the CAN table are one JSON blob each in NVS.
 #define LND_CONFIG_NVS_NAMESPACE "lnd_cfg"
 #define LND_LAYOUT_NVS_KEY "layout"
-#define LND_LAYOUT_JSON_MAX 16384
+#define LND_LAYOUT_JSON_MAX 24576  // was 16384: six Studio faces are about 18 KB (NVS partition is 64 KB)
 #define LND_SETTINGS_NVS_KEY "cfg"
 #define LND_SETTINGS_JSON_MAX 2048
 #define LND_SETTINGS_VERSION 1

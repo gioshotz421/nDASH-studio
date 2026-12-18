@@ -177,7 +177,12 @@ def c_define(name, text, comment):
 
 
 def main():
-    doc = {"version": 1, "signals": SIGNALS, "screens": screens()}
+    studio = os.path.join(ROOT, "layouts", "studio_layout.ndash.json")
+    if os.path.exists(studio):
+        # the faces made in Mustang Dash Studio (node tools/bake_studio_layout.js) replace the example screens
+        doc = json.load(open(studio, encoding="utf-8"))
+    else:
+        doc = {"version": 1, "signals": SIGNALS, "screens": screens()}
     check(doc)
     comment = """#pragma once
 
@@ -191,7 +196,7 @@ def main():
 // Pressures: MAP and boost follow the pressure units of the settings; the sensors are shown in bar (value / 100).
 """
     text = c_define("LND_LAYOUT_DEFAULT_JSON", doc, comment)
-    assert len(json.dumps(doc, ensure_ascii=False, separators=(",", ":"))) < 16384
+    assert len(json.dumps(doc, ensure_ascii=False, separators=(",", ":"))) < 24576
     open(LAYOUT_H, "w", encoding="utf-8", newline="\n").write(text)
     print("layout_default.h: %d bytes of JSON" % len(json.dumps(doc, ensure_ascii=False, separators=(",", ":"))))
 
