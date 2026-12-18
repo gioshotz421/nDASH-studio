@@ -75,6 +75,30 @@ static void change_brightness(int delta_pct, bool *dirty, int64_t *changed_ms)
   *changed_ms = esp_timer_get_time() / 1000;
 }
 
+// Triple tap anywhere = next screen. Three taps, each within TRIPLE_GAP_MS of the one before and
+// within TRIPLE_RADIUS_PX of the first. Costs nothing between touches: it only runs on a tap.
+#define TRIPLE_GAP_MS 450
+#define TRIPLE_RADIUS_PX 120
+
+static bool triple_tap(int x, int y, int64_t now)
+{
+  static int n, fx, fy;
+  static int64_t last;
+  if (n == 0 || now - last > TRIPLE_GAP_MS || abs(x - fx) > TRIPLE_RADIUS_PX || abs(y - fy) > TRIPLE_RADIUS_PX)
+  {
+    n = 0;
+    fx = x;
+    fy = y;
+  }
+  last = now;
+  if (++n >= 3)
+  {
+    n = 0;
+    return true;
+  }
+  return false;
+}
+
 static void touch_task(void *arg)
 {
   (void)arg;
@@ -118,7 +142,14 @@ static void touch_task(void *arg)
       const int dx = lx - sx, dy = ly - sy;
       if (abs(dx) <= LND_TAP_MAX_PX && abs(dy) <= LND_TAP_MAX_PX && now - t0 <= LND_TAP_MAX_MS)
       {
-        lnd_ui_tap(sx, sy);  // a tap, not a swipe: it goes to the widgets (the PDM switches)
+        if (triple_tap(sx, sy, now))
+        {
+          lnd_ui_screen_step(1);  // wraps from the last screen to the first
+        }
+        else
+        {
+          lnd_ui_tap(sx, sy);  // a tap, not a swipe: it goes to the widgets
+        }
       }
       else switch (classify(dx, dy, now - t0))
       {
