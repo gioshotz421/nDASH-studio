@@ -250,6 +250,28 @@ static void build_value(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
 
 static void build_text(ui_screen_t *u, const lnd_widget_t *c)
 {
+  if (strncmp(c->text, "img:", 4) == 0)
+  {
+    // a built-in picture ("img:smp_logo"), shown at its own size, or scaled down to fit the box if it is smaller
+    const lv_image_dsc_t *img = lnd_needle_image(c->text + 4);
+    if (img != NULL)
+    {
+      lv_obj_t *im = lv_image_create(u->scr);
+      lv_image_set_src(im, img);
+      int iw = img->header.w, ih = img->header.h, scale = 256;
+      if (c->w > 0 && c->h > 0 && (c->w < iw || c->h < ih || c->w > iw * 3 / 2))
+      {
+        const int sw = c->w * 256 / iw, sh = c->h * 256 / ih;
+        scale = sw < sh ? sw : sh;
+      }
+      lv_image_set_scale(im, scale);
+      lv_image_set_pivot(im, 0, 0);
+      const int dw = iw * scale / 256, dh = ih * scale / 256;
+      lv_obj_set_size(im, iw, ih);
+      lv_obj_set_pos(im, c->x + (c->w > 0 ? (c->w - dw) / 2 : 0), c->y + (c->h > 0 ? (c->h - dh) / 2 : 0));
+      return;
+    }
+  }
   lv_obj_t *t = label(u->scr, lnd_font_get(c->font), c->color, c->text);
   if (c->w > 0)
   {

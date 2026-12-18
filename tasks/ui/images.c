@@ -23,8 +23,12 @@ typedef struct {
   bool ready;
 } needle_t;
 
+extern const uint8_t smp_logo_start[] asm("_binary_smp_logo_bin_start");
+extern const uint8_t smp_logo_end[] asm("_binary_smp_logo_bin_end");
+
 #define ENTRY(n) {.name = #n, .start = needle_##n##_start, .end = needle_##n##_end},
-static needle_t s_needles[] = {IMAGES(ENTRY)};
+// the last one is the Street Mod Performance logo (ARGB8888, 300x158), shown by a text widget "img:smp_logo"
+static needle_t s_needles[] = {IMAGES(ENTRY){.name = "smp_logo", .start = smp_logo_start, .end = smp_logo_end}};
 
 #define BIN_HEADER_SIZE 12
 

@@ -165,54 +165,54 @@
     ":332,\"h\":112,\"signal\":\"rpm\",\"zone_color\":true,\"font\":\"barlowd_72\",\"color\":\"#ffffff\",\"bg_color\":\"#000" \
     "000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"titl" \
     "e_font\":\"barlow_20\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"show_title\":false,\"val" \
-    "ue_dy\":37},{\"type\":\"tile\",\"x\":234,\"y\":180,\"w\":332,\"h\":248,\"signal\":\"gear\",\"zone_color\":true,\"font\":\"" \
-    "barlowd_134\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8" \
+    "ue_dy\":37},{\"type\":\"tile\",\"x\":234,\"y\":180,\"w\":332,\"h\":148,\"signal\":\"gear\",\"zone_color\":true,\"font\":\"" \
+    "barlowd_104\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8" \
     ",\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_24\",\"title_color\":\"#8d99a8\",\"show_uni" \
-    "t\":false,\"zone_bg\":true,\"text\":\"GEAR\",\"title_dx\":11,\"title_dy\":-208,\"value_dy\":94},{\"type\":\"text\",\"x" \
-    "\":234,\"y\":442,\"w\":332,\"h\":38,\"text\":\"STREETMODPERFORMANCE\",\"font\":\"barlow_28\",\"color\":\"#009dff\"},{\"t" \
-    "ype\":\"tile\",\"x\":574,\"y\":60,\"w\":218,\"h\":98,\"signal\":\"speed\",\"zone_color\":true,\"font\":\"barlowd_64\",\"co" \
-    "lor\":\"#ffd60a\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\"" \
-    ":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_18\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_b" \
-    "g\":true,\"text\":\"  mph\",\"title_dx\":11,\"title_dy\":-66,\"value_dy\":32},{\"type\":\"tile\",\"x\":574,\"y\":166,\"w" \
-    "\":218,\"h\":98,\"signal\":\"afr\",\"zone_color\":true,\"font\":\"barlowd_64\",\"color\":\"#35d07f\",\"bg_color\":\"#000" \
-    "000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"titl" \
-    "e_font\":\"barlow_18\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"AFR\",\"title_dx\"" \
-    ":11,\"title_dy\":-66,\"value_dy\":32},{\"type\":\"bar\",\"x\":574,\"y\":272,\"w\":218,\"h\":98,\"signal\":\"tps\",\"zone_" \
-    "color\":true,\"vertical\":false,\"color\":\"#35d07f\",\"bg_color\":\"#000000\",\"border_w\":2,\"border_color\":\"#27" \
-    "2d36\",\"radius\":6},{\"type\":\"tile\",\"x\":574,\"y\":378,\"w\":218,\"h\":98,\"signal\":\"fuel_level\",\"zone_color\":t" \
-    "rue,\"font\":\"barlowd_64\",\"color\":\"#ffd60a\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\"" \
-    ",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_18\",\"title_color\":\"#8d99a8" \
-    "\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"FUEL  %\",\"title_dx\":11,\"title_dy\":-66,\"value_dy\":32}]},{\"" \
-    "bg_color\":\"#000000\",\"widgets\":[{\"type\":\"sweep\",\"x\":10,\"y\":50,\"w\":780,\"h\":335,\"signal\":\"rpm\",\"zone_co" \
-    "lor\":false,\"style\":\"hockey\",\"fill\":\"grad\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"mark_step\":1000,\"m" \
-    "ark_div\":1000,\"mark_font\":\"barlowd_42\",\"mark_color\":\"#ffffff\",\"red_from\":6100,\"g1\":\"#1ea7e8\",\"g2\":\"#" \
-    "00b3ff\",\"g3\":\"#2ecbff\",\"g4\":\"#62d7fe\",\"g5\":\"#62c2fe\",\"g6\":\"#a4d7fe\"},{\"type\":\"lights\",\"x\":15,\"y\":5,\"" \
-    "w\":760,\"h\":60,\"signal\":\"rpm\",\"zone_color\":true,\"look\":\"center\",\"count\":24,\"start\":4000,\"shift\":5900," \
-    "\"p1\":\"#2fd45f\",\"p2\":\"#ffc400\",\"p3\":\"#ff3b30\",\"p4\":\"#3f7dff\"},{\"type\":\"tile\",\"x\":380,\"y\":245,\"w\":250," \
-    "\"h\":85,\"signal\":\"rpm\",\"zone_color\":true,\"font\":\"barlowd_56\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"" \
-    "border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font" \
-    "\":\"barlow_16\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"RPM\",\"title_dx\":11,\"t" \
-    "itle_dy\":-56,\"value_dy\":29},{\"type\":\"tile\",\"x\":640,\"y\":245,\"w\":155,\"h\":135,\"signal\":\"gear\",\"zone_col" \
-    "or\":true,\"font\":\"barlowd_64\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#27" \
-    "2d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_24\",\"title_color\":\"#8" \
-    "d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"GEAR\",\"title_dx\":11,\"title_dy\":-95,\"value_dy\":53},{\"" \
-    "type\":\"tile\",\"x\":200,\"y\":245,\"w\":170,\"h\":135,\"signal\":\"speed\",\"zone_color\":true,\"font\":\"barlowd_64\"," \
-    "\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"ali" \
-    "gn\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_24\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zon" \
-    "e_bg\":true,\"text\":\"SPEED  mph\",\"title_dx\":11,\"title_dy\":-95,\"value_dy\":53},{\"type\":\"tile\",\"x\":435,\"y" \
-    "\":340,\"w\":140,\"h\":85,\"signal\":\"afr\",\"zone_color\":true,\"font\":\"barlowd_56\",\"color\":\"#ffffff\",\"bg_colo" \
-    "r\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"non" \
-    "e\",\"title_font\":\"barlow_16\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"AFR\",\"t" \
-    "itle_dx\":11,\"title_dy\":-56,\"value_dy\":29},{\"type\":\"tile\",\"x\":700,\"y\":395,\"w\":85,\"h\":70,\"signal\":\"fue" \
-    "l_level\",\"zone_color\":true,\"font\":\"barlowd_30\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"" \
-    "border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_14\"" \
-    ",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"FUEL  %\",\"title_dx\":11,\"title_dy\":" \
-    "-45,\"value_dy\":29},{\"type\":\"tile\",\"x\":605,\"y\":395,\"w\":85,\"h\":70,\"signal\":\"vbat\",\"zone_color\":true,\"f" \
-    "ont\":\"barlowd_30\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radi" \
-    "us\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_14\",\"title_color\":\"#8d99a8\",\"sho" \
-    "w_unit\":false,\"zone_bg\":true,\"text\":\"VOLTAGE  V\",\"title_dx\":11,\"title_dy\":-45,\"value_dy\":29},{\"type\"" \
-    ":\"tile\",\"x\":205,\"y\":395,\"w\":160,\"h\":70,\"signal\":\"coolant\",\"zone_color\":true,\"font\":\"barlowd_48\",\"col" \
-    "or\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":" \
-    "\"center\",\"accent\":\"none\",\"title_font\":\"barlow_14\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg" \
-    "\":true,\"text\":\"COOLANT  °F\",\"title_dx\":11,\"title_dy\":-45,\"value_dy\":23}]}],\"gear\":{\"ratios\":[3.37,1." \
-    "99,1.33,1,0.67],\"axle\":3.73,\"tire\":25.6}}"
+    "t\":false,\"zone_bg\":true,\"text\":\"GEAR\",\"title_dx\":11,\"title_dy\":-108,\"value_dy\":47},{\"type\":\"text\",\"x" \
+    "\":234,\"y\":336,\"w\":332,\"h\":138,\"text\":\"img:smp_logo\",\"font\":\"20\",\"color\":\"#ffffff\"},{\"type\":\"tile\",\"x" \
+    "\":574,\"y\":60,\"w\":218,\"h\":98,\"signal\":\"speed\",\"zone_color\":true,\"font\":\"barlowd_64\",\"color\":\"#ffd60a\"" \
+    ",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"acc" \
+    "ent\":\"none\",\"title_font\":\"barlow_18\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\"" \
+    ":\"mph\",\"title_dx\":11,\"title_dy\":-66,\"value_dy\":32},{\"type\":\"tile\",\"x\":574,\"y\":166,\"w\":218,\"h\":98,\"si" \
+    "gnal\":\"afr\",\"zone_color\":true,\"font\":\"barlowd_64\",\"color\":\"#35d07f\",\"bg_color\":\"#000000\",\"border_w\":" \
+    "1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_" \
+    "18\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"AFR\",\"title_dx\":11,\"title_dy\":-" \
+    "66,\"value_dy\":32},{\"type\":\"bar\",\"x\":574,\"y\":272,\"w\":218,\"h\":98,\"signal\":\"tps\",\"zone_color\":true,\"ver" \
+    "tical\":false,\"color\":\"#35d07f\",\"bg_color\":\"#000000\",\"border_w\":2,\"border_color\":\"#272d36\",\"radius\":6" \
+    "},{\"type\":\"tile\",\"x\":574,\"y\":378,\"w\":218,\"h\":98,\"signal\":\"fuel_level\",\"zone_color\":true,\"font\":\"barl" \
+    "owd_64\",\"color\":\"#ffd60a\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad" \
+    "\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_18\",\"title_color\":\"#8d99a8\",\"show_unit\":fa" \
+    "lse,\"zone_bg\":true,\"text\":\"FUEL  %\",\"title_dx\":11,\"title_dy\":-66,\"value_dy\":32}]},{\"bg_color\":\"#0000" \
+    "00\",\"widgets\":[{\"type\":\"sweep\",\"x\":10,\"y\":50,\"w\":780,\"h\":335,\"signal\":\"rpm\",\"zone_color\":false,\"styl" \
+    "e\":\"hockey\",\"fill\":\"grad\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"mark_step\":1000,\"mark_div\":1000,\"m" \
+    "ark_font\":\"barlowd_42\",\"mark_color\":\"#ffffff\",\"red_from\":6100,\"g1\":\"#1ea7e8\",\"g2\":\"#00b3ff\",\"g3\":\"#2" \
+    "ecbff\",\"g4\":\"#62d7fe\",\"g5\":\"#62c2fe\",\"g6\":\"#a4d7fe\"},{\"type\":\"lights\",\"x\":15,\"y\":5,\"w\":760,\"h\":60,\"s" \
+    "ignal\":\"rpm\",\"zone_color\":true,\"look\":\"center\",\"count\":24,\"start\":4000,\"shift\":5900,\"p1\":\"#2fd45f\",\"" \
+    "p2\":\"#ffc400\",\"p3\":\"#ff3b30\",\"p4\":\"#3f7dff\"},{\"type\":\"tile\",\"x\":380,\"y\":245,\"w\":250,\"h\":85,\"signal\":" \
+    "\"rpm\",\"zone_color\":true,\"font\":\"barlowd_56\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"bor" \
+    "der_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_16\",\"t" \
+    "itle_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"RPM\",\"title_dx\":11,\"title_dy\":-56,\"va" \
+    "lue_dy\":29},{\"type\":\"tile\",\"x\":640,\"y\":245,\"w\":155,\"h\":135,\"signal\":\"gear\",\"zone_color\":true,\"font\":" \
+    "\"barlowd_64\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8" \
+    ",\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_24\",\"title_color\":\"#8d99a8\",\"show_uni" \
+    "t\":false,\"zone_bg\":true,\"text\":\"GEAR\",\"title_dx\":11,\"title_dy\":-95,\"value_dy\":53},{\"type\":\"tile\",\"x\"" \
+    ":200,\"y\":245,\"w\":170,\"h\":135,\"signal\":\"speed\",\"zone_color\":true,\"font\":\"barlowd_64\",\"color\":\"#ffffff" \
+    "\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"ac" \
+    "cent\":\"none\",\"title_font\":\"barlow_24\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text" \
+    "\":\"SPEED  mph\",\"title_dx\":11,\"title_dy\":-95,\"value_dy\":53},{\"type\":\"tile\",\"x\":435,\"y\":340,\"w\":140,\"h" \
+    "\":85,\"signal\":\"afr\",\"zone_color\":true,\"font\":\"barlowd_56\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"bo" \
+    "rder_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":" \
+    "\"barlow_16\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"AFR\",\"title_dx\":11,\"tit" \
+    "le_dy\":-56,\"value_dy\":29},{\"type\":\"tile\",\"x\":700,\"y\":395,\"w\":85,\"h\":70,\"signal\":\"fuel_level\",\"zone_c" \
+    "olor\":true,\"font\":\"barlowd_30\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#" \
+    "272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_14\",\"title_color\":\"" \
+    "#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"FUEL  %\",\"title_dx\":11,\"title_dy\":-45,\"value_dy\":2" \
+    "9},{\"type\":\"tile\",\"x\":605,\"y\":395,\"w\":85,\"h\":70,\"signal\":\"vbat\",\"zone_color\":true,\"font\":\"barlowd_30" \
+    "\",\"color\":\"#ffffff\",\"bg_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"a" \
+    "lign\":\"center\",\"accent\":\"none\",\"title_font\":\"barlow_14\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"z" \
+    "one_bg\":true,\"text\":\"VOLTAGE  V\",\"title_dx\":11,\"title_dy\":-45,\"value_dy\":29},{\"type\":\"tile\",\"x\":205," \
+    "\"y\":395,\"w\":160,\"h\":70,\"signal\":\"coolant\",\"zone_color\":true,\"font\":\"barlowd_48\",\"color\":\"#ffffff\",\"b" \
+    "g_color\":\"#000000\",\"border_w\":1,\"border_color\":\"#272d36\",\"radius\":8,\"pad\":0,\"align\":\"center\",\"accent" \
+    "\":\"none\",\"title_font\":\"barlow_14\",\"title_color\":\"#8d99a8\",\"show_unit\":false,\"zone_bg\":true,\"text\":\"C" \
+    "OOLANT  °F\",\"title_dx\":11,\"title_dy\":-45,\"value_dy\":23}]}],\"gear\":{\"ratios\":[3.37,1.99,1.33,1,0.67]," \
+    "\"axle\":3.73,\"tire\":25.6}}"

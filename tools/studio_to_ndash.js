@@ -97,6 +97,7 @@
         const c = ch(i.ch), x = Math.round(i.x), y = Math.round(i.y), W = Math.round(i.w), H = Math.round(i.h);
         const base = {x, y, w: W, h: H};
         if (i.type === 'text') {
+          if (/streetmod/i.test(String(i.label || '').replace(/\s/g, ''))) { w.push({type: 'text', x, y, w: W, h: H, text: 'img:smp_logo', font: '20', color: '#ffffff'}); continue; }  // the built-in logo picture
           const lab = String(i.label || '').slice(0, 40), px = Math.min(H * 0.85, W / Math.max(3, lab.length) * 2), tf = txf(px), m = BM[tf];
           w.push({type: 'text', x, y: Math.round(y + H * 0.78 - (m.lh - m.base)), w: W, h: H, text: lab, font: tf, color: hex(i.color, '#ffffff')});
           continue;
@@ -111,7 +112,7 @@
             font: vf, color: hex(i.color, '#ffffff'), bg_color: hex(i.fill, '#0d1014'), border_w: 1, border_color: '#272d36', radius: 8, pad: 0, align: 'center',
             accent: 'none', title_font: tfont, title_color: '#8d99a8', show_unit: false, zone_bg: true});
           const lab = String(i.label || '').toUpperCase(), un = c.unit && c.unit !== 'rpm' ? '  ' + c.unit : '';
-          if (lab.trim() || un.trim()) { t.text = (lab + un).slice(0, 24); t.title_dx = 11; t.title_dy = titleDy(tfont, H, Math.min(28, H * 0.22) + 2); } else t.show_title = false;
+          if (lab.trim() || un.trim()) { t.text = (lab + un).trim().slice(0, 24); t.title_dx = 11; t.title_dy = titleDy(tfont, H, Math.min(28, H * 0.22) + 2); } else t.show_title = false;
           t.value_dy = valueDy(vf, H * 0.58);
           w.push(t);
         } else if (i.type === 'bar' || i.type === 'vbar') {
