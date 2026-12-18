@@ -8,6 +8,7 @@
 #include "settings.h"
 #include "signals.h"
 #include "theme.h"
+#include "ui_gauges.h"
 #include "units.h"
 
 #include <esp_log.h>
@@ -62,6 +63,9 @@ typedef struct {
   float seg_thr[LND_LAYOUT_MAX_SEGMENTS];    // value above which the lamp is lit
   uint32_t seg_on[LND_LAYOUT_MAX_SEGMENTS];  // colour when lit
   uint32_t seg_shown;                        // lamps drawn lit now (bit mask)
+  // sweep / lights (ui_gauges.c)
+  ui_sweep_t *sweep;
+  ui_lights_t *lights;
 } ui_widget_t;
 
 typedef struct {
@@ -533,6 +537,21 @@ static void build_segments(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c
 }
 
 // ---------------------------------------------------------------------------
+// Sweep and shift lights: drawn by ui_gauges.c
+// ---------------------------------------------------------------------------
+static void build_sweep(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
+{
+  const lv_font_t *mf = c->sweep.mark_font[0] ? lnd_font_get(c->sweep.mark_font) : NULL;
+  const lv_font_t *cf = c->sweep.cv_font[0] ? lnd_font_get(c->sweep.cv_font) : NULL;
+  w->sweep = ui_sweep_create(u->scr, c, w->sig.min, w->sig.max, mf, cf);
+}
+
+static void build_lights(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
+{
+  w->lights = ui_lights_create(u->scr, c);
+}
+
+// ---------------------------------------------------------------------------
 // PDM channel: a panel with the channel name, the current or the error and a state bar;
 // a tap on it turns the channel on/off (lnd_screens_tap)
 // ---------------------------------------------------------------------------
@@ -663,6 +682,12 @@ static ui_screen_t *build_screen(const lnd_layout_t *layout, int index)
       break;
     case LND_WIDGET_SEGMENTS:
       build_segments(u, w, c);
+      break;
+    case LND_WIDGET_SWEEP:
+      build_sweep(u, w, c);
+      break;
+    case LND_WIDGET_LIGHTS:
+      build_lights(u, w, c);
       break;
     case LND_WIDGET_PDM:
       build_pdm(u, w, c);
@@ -975,6 +1000,20 @@ void lnd_screens_update(void)
     case LND_WIDGET_SEGMENTS:
       update_segments(w);
       break;
+    case LND_WIDGET_SWEEP:
+    {
+      float v = 0;
+      const bool ok = lnd_signal_get(w->sig.id, &v);
+      ui_sweep_set(w->sweep, v, ok);
+      break;
+    }
+    case LND_WIDGET_LIGHTS:
+    {
+      float v = 0;
+      const bool ok = lnd_signal_get(w->sig.id, &v);
+      ui_lights_set(w->lights, v, ok, ((esp_timer_get_time() / 1000 / FLASH_HALF_PERIOD_MS) & 1) != 0);
+      break;
+    }
     default:
       break;
     }

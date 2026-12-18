@@ -1,4 +1,4 @@
-idf_component_register(SRCS "ui_task.c" "screens.c" "fonts.c" "images.c" "overlay.c" "fps_overlay.c"
+idf_component_register(SRCS "ui_task.c" "screens.c" "ui_gauges.c" "fonts.c" "images.c" "overlay.c" "fps_overlay.c"
                             "fonts/ui_font_FontIndicator.c" "fonts/ui_font_FontIndicatorLabel.c"
                             "fonts/ui_font_FontLabel.c" "fonts/ui_font_FontRPM.c" "fonts/ui_font_FontSpeed.c"
                     INCLUDE_DIRS "."

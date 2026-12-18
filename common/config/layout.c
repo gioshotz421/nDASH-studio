@@ -252,6 +252,65 @@ static void parse_segments(const cJSON *j, lnd_widget_t *w)
   get_float(j, "flash_above", &s->flash_above);
 }
 
+static int enum_idx(const cJSON *j, const char *key, const char *const *names, int n, int def)
+{
+  char buf[12] = "";
+  get_str(j, key, buf, sizeof(buf));
+  for (int i = 0; i < n; i++)
+  {
+    if (strcmp(buf, names[i]) == 0)
+    {
+      return i;
+    }
+  }
+  return def;
+}
+
+static void parse_sweep(const cJSON *j, lnd_widget_t *w)
+{
+  static const char *const styles[] = {"hockey", "ring", "curve", "bar", "blocks", "ramp", "arch", "split"};
+  static const char *const fills[] = {"solid", "trail", "grad"};
+  lnd_sweep_t *s = &w->sweep;
+  s->style = (uint8_t)enum_idx(j, "style", styles, 8, s->style);
+  s->fill = (uint8_t)enum_idx(j, "fill", fills, 3, s->fill);
+  char d[4] = "";
+  get_str(j, "dir", d, sizeof(d));
+  s->rtl = strcmp(d, "rtl") == 0;
+  for (int i = 0; i < 6; i++)
+  {
+    char k[4] = {'g', (char)('1' + i), 0, 0};
+    get_color(j, k, &s->grad[i]);
+  }
+  get_float(j, "red_from", &s->red_from);
+  get_color(j, "red_color", &s->red_color);
+  get_float(j, "mark_step", &s->mark_step);
+  get_float(j, "mark_div", &s->mark_div);
+  if (s->mark_div == 0.0f)
+  {
+    s->mark_div = 1.0f;
+  }
+  get_font(j, "mark_font", s->mark_font);
+  get_color(j, "mark_color", &s->mark_color);
+  get_font(j, "cv_font", s->cv_font);
+  get_color(j, "cv_color", &s->cv_color);
+}
+
+static void parse_lights(const cJSON *j, lnd_widget_t *w)
+{
+  static const char *const looks[] = {"dots", "squares", "pills", "rising", "slants", "center"};
+  lnd_lights_t *l = &w->lights;
+  l->look = (uint8_t)enum_idx(j, "look", looks, 6, l->look);
+  get_u8(j, "count", 4, 24, &l->count);
+  get_float(j, "start", &l->start);
+  get_float(j, "shift", &l->shift);
+  for (int i = 0; i < 4; i++)
+  {
+    char k[4] = {'p', (char)('1' + i), 0, 0};
+    get_color(j, k, &l->pal[i]);
+  }
+  get_color(j, "off_color", &l->off_color);
+}
+
 static void parse_pdm(const cJSON *j, lnd_widget_t *w)
 {
   lnd_pdmw_t *p = &w->pdm;
@@ -284,7 +343,7 @@ static bool parse_widget(const cJSON *j, lnd_widget_t *w)
   static const char *const names[] = {
       [LND_WIDGET_TILE] = "tile",   [LND_WIDGET_DIAL] = "dial", [LND_WIDGET_VALUE] = "value",
       [LND_WIDGET_TEXT] = "text",   [LND_WIDGET_BAR] = "bar",   [LND_WIDGET_SEGMENTS] = "segments",
-      [LND_WIDGET_PDM] = "pdm",
+      [LND_WIDGET_PDM] = "pdm", [LND_WIDGET_SWEEP] = "sweep", [LND_WIDGET_LIGHTS] = "lights",
   };
   int t = -1;
   for (int i = 0; i < (int)(sizeof(names) / sizeof(names[0])); i++)
@@ -391,6 +450,34 @@ static bool parse_widget(const cJSON *j, lnd_widget_t *w)
     w->seg.radius = 3;
     w->seg.off_color = 0x2A2A2A;
     break;
+  case LND_WIDGET_SWEEP:
+    w->w = 760;
+    w->h = 190;
+    w->color = 0x1EA7E8;
+    w->bg_color = 0x000000;
+    w->sweep.style = LND_SWEEP_CURVE;
+    w->sweep.fill = LND_FILL_SOLID;
+    {
+      static const uint32_t g0[6] = {0x1ea7e8, 0x22b14c, 0xfff200, 0xff7f27, 0xed1c24, 0xa349a4};
+      memcpy(w->sweep.grad, g0, sizeof(g0));
+    }
+    w->sweep.red_color = 0xFF3B30;
+    w->sweep.mark_div = 1.0f;
+    set_font(w->sweep.mark_font, "26");
+    w->sweep.mark_color = WHITE;
+    w->sweep.cv_color = WHITE;
+    break;
+  case LND_WIDGET_LIGHTS:
+    w->w = 760;
+    w->h = 40;
+    w->lights.look = LND_LOOK_DOTS;
+    w->lights.count = 12;
+    w->lights.pal[0] = 0x2FD45F;
+    w->lights.pal[1] = 0xFFC400;
+    w->lights.pal[2] = 0xFF3B30;
+    w->lights.pal[3] = 0x3F7DFF;
+    w->lights.off_color = 0x1B1F25;
+    break;
   case LND_WIDGET_PDM:
     w->w = 194;
     w->h = 112;
@@ -457,6 +544,12 @@ static bool parse_widget(const cJSON *j, lnd_widget_t *w)
     break;
   case LND_WIDGET_SEGMENTS:
     parse_segments(j, w);
+    break;
+  case LND_WIDGET_SWEEP:
+    parse_sweep(j, w);
+    break;
+  case LND_WIDGET_LIGHTS:
+    parse_lights(j, w);
     break;
   case LND_WIDGET_PDM:
     parse_pdm(j, w);

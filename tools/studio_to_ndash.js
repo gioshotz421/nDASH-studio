@@ -20,6 +20,8 @@
     gear: {s: 'gear',       title: 'GEAR',      unit: ''},
     fuel: {s: 'fuel_level', title: 'FUEL',      unit: '%'},
   };
+  const PALS = {classic: ['#2fd45f', '#ffc400', '#ff3b30', '#3f7dff'], grabber: ['#1e90ff', '#ffffff', '#ff3b30', '#1e90ff'], ice: ['#22e0ff', '#3f7dff', '#b14cff', '#ffffff'], heat: ['#ffe600', '#ff8a00', '#ff2020', '#ffffff'], neon: ['#b6ff1a', '#ff3fa4', '#9b3dff', '#22e0ff'], red: ['#ff3b30', '#ff3b30', '#ff3b30', '#ffffff'], white: ['#ffffff', '#ffb000', '#ff3b30', '#ff3b30']};
+  const LOOKS = {dots: 1, squares: 1, pills: 1, rising: 1, slants: 1, center: 1};
   const SKIP = {left: 1, right: 1, high: 1};   // indicator lamps: no nDASH widget yet
   const f2c = (f) => Math.round(((f - 32) / 1.8) * 100) / 100;
   const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : d);
@@ -104,21 +106,23 @@
             ticks: c.s === 'rpm' ? 14 : 11, major_every: c.s === 'rpm' ? 2 : 2, label_div: c.s === 'rpm' ? 1000 : 1, bezel_color: '#2b323b', tick_color: '#ffffff', label_color: '#ffffff', label_font: big ? '20' : '14',
             bg_color: hex(i.fill, '#0d1014'), center_value: true, cv_font: big ? 'russo_40' : '20', cv_color: hex(i.color, '#ffffff'), center_text: String(i.label || '').slice(0, 15), ct_font: big ? '20' : '14', ct_color: '#8d99a8', zone_w: 14}));
         } else if (i.type === 'sweep') {
-          const st = i.style || 'curve';
-          if (st === 'ring') {
-            const d = Math.min(W, H);
-            w.push(Object.assign({type: 'dial'}, {x: x + Math.round((W - d) / 2), y: y + Math.round((H - d) / 2), w: d}, common, {ticks: 14, major_every: 2, label_div: 1000, bezel_color: '#2b323b', tick_color: '#ffffff', label_color: '#ffffff', label_font: '20', center_value: true, cv_font: 'blackops_96', cv_color: '#ffffff', zone_w: 18}));
-          } else if (st === 'blocks' || st === 'arch') {
-            w.push(Object.assign({type: 'segments'}, {x, y, w: W, h: Math.min(H, 90)}, common, {count: 30, gap: 3, start: +i.min, end: +i.max, zone_color: true}));
-          } else {
-            if (st === 'hockey' || st === 'curve' || st === 'ramp') warn.push(`${name}: "${st}" tach drawn as a straight bar for now (the real shape comes in the gauge stage)`);
-            const mark = c.s === 'rpm';
-            w.push(Object.assign({type: 'bar'}, {x, y, w: W, h: Math.min(H, mark ? 110 : H)}, common, {color: hex(i.color, '#ffffff'), bg_color: '#0a1118', border_w: 2, border_color: '#272d36', radius: 6,
-              mark_step: mark ? 1000 : 0, mark_div: mark ? 1000 : 1, mark_font: H >= 70 ? '20' : '14', mark_color: '#8d99a8', mark_gap: 6}));
-          }
+          const st = i.style || 'curve', mark = c.s === 'rpm', rtl = i.dir === 'rtl';
+          const span = (+i.max - +i.min) || 1, bg = hex(sc.bg, '#000000');
+          const lsz = st === 'hockey' ? Math.min(H * 0.16, W * 0.045) : st === 'ring' ? Math.min(W, H) * 0.485 * 0.15 : st === 'curve' || st === 'arch' ? H * 0.14 : Math.min(H * 0.19, W * 0.05);
+          const mf = ['48', '36', '26', '20', '14'].find((q) => +q <= lsz * 1.15) || '14';
+          let glow = hex(i.color, '#ffffff');
+          if (glow === '#ffffff' && st === 'ring') glow = '#2b8cff';
+          const sw = Object.assign({type: 'sweep'}, base, common, {style: st, fill: i.fm || 'solid', color: glow, bg_color: bg,
+            mark_step: span > 2000 ? 1000 : span / 5, mark_div: span > 2000 ? 1000 : 1, mark_font: mf, mark_color: '#ffffff', zone_color: false});
+          if (rtl) sw.dir = 'rtl';
+          if (i.ch_ !== null && i.ch_ !== undefined) sw.red_from = i.ch_;
+          if (sw.fill === 'grad') for (let k = 1; k <= 6; k++) sw['g' + k] = hex(i['g' + k], '#ffffff');
+          if (st === 'ring') { const m = Math.min(W, H); sw.cv_font = m >= 300 ? 'russo_64' : m >= 200 ? 'russo_40' : 'russo_28'; sw.cv_color = '#ffffff'; }
+          if (!mark) sw.mark_step = 0;
+          w.push(sw);
         } else if (i.type === 'shift') {
-          const n = Math.max(4, Math.min(24, Math.round(+i.count || 12)));
-          w.push(Object.assign({type: 'segments'}, base, common, {count: n, gap: 4, start: +i.start, end: +i.shift, flash_above: +i.shift}));
+          const n = Math.max(4, Math.min(24, Math.round(+i.count || 12))), pl = PALS[i.pal] || PALS.classic;
+          w.push(Object.assign({type: 'lights'}, base, common, {look: LOOKS[i.look] ? i.look : 'dots', count: n, start: +i.start, shift: +i.shift, p1: pl[0], p2: pl[1], p3: pl[2], p4: pl[3]}));
         }
       }
       const live = w.filter((q) => q.type !== 'text').length, dials = w.filter((q) => q.type === 'dial').length;

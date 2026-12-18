@@ -48,6 +48,8 @@ const DEFAULTS = {
           decimals: -1, div: 1, round: 0, zone_color: false },
   bar: { w: 300, h: 40, color: '#e0ff00', bg_color: '#393839', vertical: false, border_w: 3, border_color: '#ffffff', radius: 0,
          bg_opa: 0, mark_step: 0, mark_div: 1, mark_font: '26', mark_color: '#ffffff', mark_gap: 6, zone_color: false },
+  sweep: { w: 760, h: 190, color: '#1ea7e8', bg_color: '#000000', style: 'curve', fill: 'solid' },
+  lights: { w: 760, h: 40, look: 'dots', count: 12, p1: '#2fd45f', p2: '#ffc400', p3: '#ff3b30', p4: '#3f7dff', off_color: '#1b1f25' },
   segments: { w: 400, h: 24, color: '#35d07f', count: 14, gap: 4, radius: 3, start: 0, end: 0, off_color: '#2a2a2a', flash_above: 0, zone_color: false },
   pdm: { w: 194, h: 112, channel: 1, font: '36', color: '#ffffff', bg_color: '#3a3a3a', border_w: 2, border_color: '#5a5a5a',
          radius: 8, name_font: '20', name_color: '#9e9e9e', on_color: '#35d07f', off_color: '#5a5a5a', err_color: '#ff2a2a' },
@@ -442,6 +444,24 @@ function buildSegments(w) {
   return wrap;
 }
 
+// The sweep itself is drawn by the dash (ui_gauges.c); the preview only marks its place.
+function buildSweep(w) {
+  const g = (k) => val(w, k);
+  return el('div', `width:${g('w')}px;height:${g('h')}px;border:2px dashed ${g('color')};border-radius:10px;box-sizing:border-box;` +
+    `color:${g('color')};font:600 18px sans-serif;display:flex;align-items:center;justify-content:center;opacity:.8`, `RPM sweep: ${g('style')}, ${g('fill')}`);
+}
+
+function buildLights(w) {
+  const g = (k) => val(w, k);
+  const n = g('count'), W = g('w'), H = g('h'), cw = W / n, d = Math.min(H * 0.84, cw * 0.8);
+  const wrap = el('div', `position:relative;width:${W}px;height:${H}px`);
+  for (let i = 0; i < n; i++) {
+    const p = i / n, c = i < n * 0.6 ? (p < 0.42 ? g('p1') : g('p2')) : g('off_color');
+    wrap.appendChild(el('div', `position:absolute;left:${cw * (i + 0.5) - d / 2}px;top:${(H - d) / 2}px;width:${d}px;height:${d}px;border-radius:${g('look') === 'squares' ? '15%' : '50%'};background:${c}`));
+  }
+  return wrap;
+}
+
 function buildPdm(w) {
   const g = (k) => val(w, k);
   const W = g('w'), H = g('h'), bw = g('border_w');
@@ -456,11 +476,11 @@ function buildPdm(w) {
   return box;
 }
 
-const BUILD = { tile: buildTile, value: buildValue, text: buildText, dial: buildDial, bar: buildBar, segments: buildSegments, pdm: buildPdm };
+const BUILD = { tile: buildTile, value: buildValue, text: buildText, dial: buildDial, bar: buildBar, segments: buildSegments, pdm: buildPdm, sweep: buildSweep, lights: buildLights };
 
 function widgetSize(w) {
   const g = (k) => val(w, k);
-  if (w.type === 'tile' || w.type === 'bar' || w.type === 'segments' || w.type === 'pdm') return [g('w'), g('h')];
+  if (w.type === 'tile' || w.type === 'bar' || w.type === 'segments' || w.type === 'pdm' || w.type === 'sweep' || w.type === 'lights') return [g('w'), g('h')];
   if (w.type === 'dial') return [g('w'), g('w')];
   const h = Math.round(fontPx(g('font')) * 1.2);
   if (w.type === 'value') return [g('w'), h];
@@ -555,7 +575,7 @@ stage.addEventListener('pointermove', (e) => {
   const dx = Math.round((e.clientX - drag.sx) / k), dy = Math.round((e.clientY - drag.sy) / k);
   const w = widgets()[drag.i];
   if (drag.resize) {
-    if (w.type === 'tile' || w.type === 'bar' || w.type === 'segments' || w.type === 'pdm') { w.w = Math.max(10, snap(drag.w + dx, e.shiftKey)); w.h = Math.max(4, snap(drag.h + dy, e.shiftKey)); }
+    if (w.type === 'tile' || w.type === 'bar' || w.type === 'segments' || w.type === 'pdm' || w.type === 'sweep' || w.type === 'lights') { w.w = Math.max(10, snap(drag.w + dx, e.shiftKey)); w.h = Math.max(4, snap(drag.h + dy, e.shiftKey)); }
     else if (w.type === 'dial') w.w = Math.max(100, snap(drag.w + Math.max(dx, dy), e.shiftKey));
     else if (w.type === 'value') w.w = Math.max(20, snap(drag.w + dx, e.shiftKey));
   } else { w.x = snap(drag.x + dx, e.shiftKey); w.y = snap(drag.y + dy, e.shiftKey); }

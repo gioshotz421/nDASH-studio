@@ -64,6 +64,8 @@ typedef enum {
   LND_WIDGET_BAR,
   LND_WIDGET_SEGMENTS,
   LND_WIDGET_PDM,
+  LND_WIDGET_SWEEP,   // a shaped tach sweep (hockey stick, ring, curve, bar, blocks, ramp, arch, split)
+  LND_WIDGET_LIGHTS,  // shift lights (dots, squares, pills, rising bars, slants, outside-in)
 } lnd_widget_type_t;
 
 typedef enum {
@@ -176,6 +178,35 @@ typedef struct {
   float flash_above;     // all lamps flash above this value (0 - never)
 } lnd_segments_t;
 
+typedef enum { LND_SWEEP_HOCKEY = 0, LND_SWEEP_RING, LND_SWEEP_CURVE, LND_SWEEP_BAR, LND_SWEEP_BLOCKS, LND_SWEEP_RAMP, LND_SWEEP_ARCH, LND_SWEEP_SPLIT } lnd_sweep_style_t;
+typedef enum { LND_FILL_SOLID = 0, LND_FILL_TRAIL, LND_FILL_GRAD } lnd_sweep_fill_t;
+
+// "sweep": the widget colour (color) is the lit part, bg_color the screen colour behind it
+// (the empty track, the fading trail and the glow are blended against it, no transparency is drawn).
+typedef struct {
+  uint8_t style;           // lnd_sweep_style_t
+  uint8_t fill;            // lnd_sweep_fill_t
+  bool rtl;                // right to left (split: centre to edges)
+  uint32_t grad[6];        // fill "grad": six colours along the scale
+  float red_from;          // the signal value where the red zone starts (0 - none)
+  uint32_t red_color;
+  float mark_step, mark_div;
+  char mark_font[LND_FONT_NAME_LEN];
+  uint32_t mark_color;
+  char cv_font[LND_FONT_NAME_LEN];  // ring: the number in the middle (empty - none)
+  uint32_t cv_color;
+} lnd_sweep_t;
+
+typedef enum { LND_LOOK_DOTS = 0, LND_LOOK_SQUARES, LND_LOOK_PILLS, LND_LOOK_RISING, LND_LOOK_SLANTS, LND_LOOK_CENTER } lnd_light_look_t;
+
+typedef struct {
+  uint8_t look;            // lnd_light_look_t
+  uint8_t count;           // 4..24 lights
+  float start, shift;      // first light lights at start, all flash from shift
+  uint32_t pal[4];         // low, middle, high, flash colour
+  uint32_t off_color;
+} lnd_lights_t;
+
 typedef struct {
   uint8_t border_w, radius;
   uint32_t border_color;
@@ -205,6 +236,8 @@ typedef struct {
     lnd_bar_t bar;
     lnd_segments_t seg;
     lnd_pdmw_t pdm;
+    lnd_sweep_t sweep;
+    lnd_lights_t lights;
   };
 } lnd_widget_t;
 
