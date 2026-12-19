@@ -130,10 +130,10 @@
 #define LND_LCD_PIN_DATA_B4     GPIO_NUM_10
 
 // timing and polarity. NDASH_LCD_TIMING picks a variant while the 7" panel is being brought up:
-//   0 default   1 Waveshare ESP-IDF example (16 MHz, DE/PCLK idle low)   2 Waveshare's esp-panel library timing
-//   3 the default porches with DE/PCLK idle low
+//   1 (the default, works on the Rev 1.2 board) Waveshare ESP-IDF example (16 MHz, DE/PCLK idle low)   2 Waveshare's esp-panel library timing
+//   3 the old default porches with DE/PCLK idle low; 0 the original nDASH timing (white screen on the Rev 1.2)
 #ifndef NDASH_LCD_TIMING
-#define NDASH_LCD_TIMING 0
+#define NDASH_LCD_TIMING 1
 #endif
 #if NDASH_LCD_TIMING == 1
 #define LND_LCD_FREQ                16000000U

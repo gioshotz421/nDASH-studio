@@ -41,28 +41,3 @@ jobs:
           path: "release/*/*.zip"
           if-no-files-found: error
 
-  lcd7-timing:
-    # bring-up of the Waveshare 7" panel: the same firmware with other display timings
-    strategy:
-      fail-fast: false
-      matrix:
-        timing: [ 1, 2, 3 ]
-    runs-on: ubuntu-latest
-    container: espressif/idf:v6.0
-    env:
-      NDASH_LCD_TIMING: ${{ matrix.timing }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Allow git in the workspace
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Build
-        shell: bash
-        run: |
-          . "$IDF_PATH/export.sh"
-          python3 tools/build_release.py --board WAVESHARE_S3_LCD7
-      - name: Upload package
-        uses: actions/upload-artifact@v4
-        with:
-          name: "lcd7_timing_${{ matrix.timing }}"
-          path: "release/*/*.zip"
-          if-no-files-found: error
