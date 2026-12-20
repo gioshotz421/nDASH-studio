@@ -13,6 +13,7 @@
 #include <esp_log.h>
 #include <esp_lvgl_port.h>
 #include <esp_timer.h>
+#include <nvs.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -68,6 +69,39 @@ static lv_display_t *lvgl_start(void)
   return disp;
 }
 
+// The screen that was showing is remembered across power cycles: stored a few seconds after the last change
+// (so flicking through the screens does not wear the flash) and restored at start.
+#define LAST_SCREEN_KEY "lastscr"
+#define LAST_SCREEN_SAVE_DELAY_MS 5000
+
+static int last_screen_load(void)
+{
+  nvs_handle_t h;
+  uint8_t v = 0;
+  if (nvs_open(LND_CONFIG_NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK)
+  {
+    return 0;
+  }
+  if (nvs_get_u8(h, LAST_SCREEN_KEY, &v) != ESP_OK)
+  {
+    v = 0;
+  }
+  nvs_close(h);
+  return v;
+}
+
+static void last_screen_save(int index)
+{
+  nvs_handle_t h;
+  if (nvs_open(LND_CONFIG_NVS_NAMESPACE, NVS_READWRITE, &h) != ESP_OK)
+  {
+    return;
+  }
+  nvs_set_u8(h, LAST_SCREEN_KEY, (uint8_t)index);
+  nvs_commit(h);
+  nvs_close(h);
+}
+
 static void ui_task(void *arg)
 {
   (void)arg;
@@ -83,6 +117,17 @@ static void ui_task(void *arg)
   lnd_layout_copy(layout);
   lvgl_port_lock(0);
   lnd_screens_rebuild(layout);
+  int saved_screen = last_screen_load();
+  if (saved_screen > 0 && saved_screen < layout->count)
+  {
+    lnd_screens_select(layout, saved_screen);
+  }
+  else
+  {
+    saved_screen = 0;
+  }
+  int pending_screen = saved_screen;
+  int64_t pending_since_ms = 0;
   lnd_fps_overlay_start(disp);
   lnd_overlay_init();
   lvgl_port_unlock();
@@ -123,6 +168,24 @@ static void ui_task(void *arg)
       char msg[40];
       snprintf(msg, sizeof(msg), "Screen %d / %d", lnd_screens_current() + 1, (int)layout->count);
       lnd_ui_toast(msg);
+    }
+
+    {
+      const int cur = lnd_screens_current();
+      if (cur == saved_screen)
+      {
+        pending_screen = cur;
+      }
+      else if (cur != pending_screen)
+      {
+        pending_screen = cur;
+        pending_since_ms = now_ms;
+      }
+      else if (now_ms - pending_since_ms >= LAST_SCREEN_SAVE_DELAY_MS)
+      {
+        last_screen_save(cur);
+        saved_screen = cur;
+      }
     }
 
     if (atomic_exchange(&s_tap_pending, false))
