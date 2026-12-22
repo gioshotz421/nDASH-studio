@@ -94,7 +94,8 @@ static void io_expander_init(void)
   // Reset touch + LCD and enable the backlight (EXIO2 is a plain on/off switch on
   // these boards) before panel/touch bring-up.
   // The card is not selected (CS high) until it is mounted.
-  uint8_t io = LND_CH422G_IO_TP_RST | LND_CH422G_IO_LCD_RST | LND_CH422G_IO_LCD_BL | LND_CH422G_IO_SD_CS;
+  // The backlight stays off until the first picture is drawn (lnd_board_backlight_on()): no white flash at start.
+  uint8_t io = LND_CH422G_IO_TP_RST | LND_CH422G_IO_LCD_RST | LND_CH422G_IO_SD_CS;
 #if defined(WAVESHARE_S3_LCD7)
   // GPIO19/20 are shared by the CAN transceiver and the USB: EXIO5 high picks CAN. (On the 5" EXIO5 is the
   // isolated input DI1, the CAN has its own pins.)
@@ -222,6 +223,14 @@ void lnd_board_backlight_set(int duty)
   s_backlight = duty;
   ledc_set_duty(LEDC_SPEED_MODE, LEDC_CHANNEL, (uint32_t)s_backlight);
   ledc_update_duty(LEDC_SPEED_MODE, LEDC_CHANNEL);
+}
+
+void lnd_board_backlight_on(void)
+{
+#if defined(WAVESHARE_S3_LCD7) || defined(WAVESHARE_S3_LCD5)
+  // set_io(mask, true) switches the bits of the mask on and leaves the other outputs as they are
+  lnd_ch422g_set_io(LND_CH422G_IO_LCD_BL, true);
+#endif
 }
 
 int lnd_board_backlight_get(void)

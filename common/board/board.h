@@ -413,6 +413,9 @@ int lnd_board_backlight_get(void);
 void lnd_board_backlight_set_pct(int pct);
 int lnd_board_backlight_get_pct(void);
 
+// Switches the backlight on (the Waveshare boards keep it off from power-up until the first picture is drawn).
+void lnd_board_backlight_on(void);
+
 // The microSD card. Mounts a FAT32 card at mount_path; a card that is not FAT32 is not formatted.
 // ESP_ERR_* when there is no card or it does not answer. Not for the LVGL task: it blocks on the card.
 esp_err_t lnd_board_sd_mount(const char *mount_path);
