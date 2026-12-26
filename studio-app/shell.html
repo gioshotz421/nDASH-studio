@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StreetModStudio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0b0e12;--panel:#12171d;--line:#252c35;--fg:#e8edf3;--muted:#8d99a8;--accent:#1ea7e8;--ok:#2fd45f;--bad:#ff5a4d;--ui:"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:14px var(--ui)}
+body{display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:6px;padding:0 14px;height:48px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.brand{font-weight:700;font-size:16px;letter-spacing:.02em;margin-right:14px}
+.brand b{color:var(--accent)}
+nav{display:flex;gap:2px}
+nav button{background:none;border:0;color:var(--muted);font:inherit;font-weight:600;padding:14px 12px;cursor:pointer;border-bottom:3px solid transparent}
+nav button:hover{color:var(--fg)}
+nav button.on{color:var(--fg);border-bottom-color:var(--accent)}
+.sp{flex:1}
+.pill{display:flex;align-items:center;gap:8px;padding:5px 11px;border-radius:99px;border:1px solid var(--line);background:#0e1318;color:var(--muted);font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad)}
+.pill.up .dot{background:var(--ok)}
+.pill.up{color:var(--fg)}
+#addr{width:130px;background:#0b0e12;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+button.small{background:#1a222b;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+button.small:hover{border-color:var(--accent)}
+#help{display:none;background:#171e26;border-bottom:1px solid var(--line);padding:9px 16px;color:var(--muted);flex:none}
+#help.show{display:block}
+#help b{color:var(--fg)}
+iframe{flex:1;border:0;width:100%;background:#fff}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">StreetMod<b>Studio</b></div>
+  <nav id="tabs">
+    <button data-src="/studio/StreetModStudio.html" class="on">Faces</button>
+    <button data-src="/index.html">Dash settings</button>
+    <button data-src="/ota">Firmware update</button>
+  </nav>
+  <div class="sp"></div>
+  <input id="addr" value="192.168.4.1" aria-label="Dash address" title="The dash's address. 192.168.4.1 is right unless you changed it.">
+  <button class="small" id="set">Connect</button>
+  <div class="pill" id="pill"><span class="dot"></span><span id="ptxt">Looking for the dash</span></div>
+</header>
+<div id="help">The dash is not reachable. Hold its button for 2 seconds to turn its Wi-Fi on, then join the dash's network from this computer's Wi-Fi list. The name starts with <b>nDash-</b> unless you renamed it. Designing faces and saving files works without the dash.</div>
+<iframe id="view" src="/studio/StreetModStudio.html"></iframe>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $('view').src=b.dataset.src;
+});
+let shown=false;
+async function poll(){
+  try{
+    const r=await fetch('/app/state',{cache:'no-store'}),s=await r.json();
+    if(!shown){$('addr').value=s.host;shown=true;}
+    $('pill').classList.toggle('up',s.connected);
+    const v=s.status&&s.status.fw_version?' - firmware '+s.status.fw_version:'';
+    $('ptxt').textContent=s.connected?'Connected to '+s.host+v:'Dash not connected';
+    $('help').classList.toggle('show',!s.connected);
+  }catch(e){$('ptxt').textContent='App error';}
+}
+$('set').onclick=async()=>{
+  try{await fetch('/app/dash',{method:'POST',body:JSON.stringify({host:$('addr').value})});}catch(e){}
+  poll();
+};
+$('addr').addEventListener('keydown',e=>{if(e.key==='Enter')$('set').click();});
+poll();setInterval(poll,3000);
+</script>
+</body>
+</html>

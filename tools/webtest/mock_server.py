@@ -150,7 +150,7 @@ OTA_PAGE_H = os.path.join(ROOT, "tasks", "webcfg", "ota_page.h")
 LAYOUT_DEFAULT_H = os.path.join(ROOT, "common", "config", "layout_default.h")
 CAN_MAP_DEFAULT_H = os.path.join(ROOT, "common", "config", "can_map_default.h")
 
-LAYOUT_JSON_MAX = 16384    # LND_LAYOUT_JSON_MAX
+LAYOUT_JSON_MAX = 24576    # LND_LAYOUT_JSON_MAX
 CAN_MAP_JSON_MAX = 4096    # LND_CAN_MAP_JSON_MAX
 CAN_MAP_MAX = 24           # LND_CAN_MAP_MAX
 MAX_SCREENS = 8            # LND_UI_MAX_SCREENS

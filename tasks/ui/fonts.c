@@ -60,7 +60,7 @@ static const struct {
 // ---------------------------------------------------------------------------
 // Fonts uploaded to the media partition
 // ---------------------------------------------------------------------------
-#define MEDIA_FONTS_MAX 8
+#define MEDIA_FONTS_MAX 16
 
 typedef struct {
   char name[32];

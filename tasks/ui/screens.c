@@ -248,12 +248,28 @@ static void build_value(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
   lv_obj_set_pos(w->obj, c->x, c->y);
 }
 
-static void build_text(ui_screen_t *u, const lnd_widget_t *c)
+// A text widget. "img:NAME" shows a picture instead: a built-in one ("img:smp_logo") or a .bin file the user uploaded to
+// the media partition ("img:logo.bin"), at its own size or scaled to fit the box. Returns true if it holds a media picture
+// (the caller keeps the widget so the picture is freed with the screen).
+static bool build_text(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
 {
   if (strncmp(c->text, "img:", 4) == 0)
   {
-    // a built-in picture ("img:smp_logo"), shown at its own size, or scaled down to fit the box if it is smaller
     const lv_image_dsc_t *img = lnd_needle_image(c->text + 4);
+    bool media = false;
+    if (img == NULL)
+    {
+      w->media[0] = lnd_media_image_load(c->text + 4, 0);
+      if (w->media[0] != NULL)
+      {
+        img = &w->media[0]->dsc;
+        media = true;
+      }
+      else
+      {
+        ESP_LOGW(TAG, "picture \"%s\" not found", c->text + 4);
+      }
+    }
     if (img != NULL)
     {
       lv_obj_t *im = lv_image_create(u->scr);
@@ -269,8 +285,9 @@ static void build_text(ui_screen_t *u, const lnd_widget_t *c)
       const int dw = iw * scale / 256, dh = ih * scale / 256;
       lv_obj_set_size(im, iw, ih);
       lv_obj_set_pos(im, c->x + (c->w > 0 ? (c->w - dw) / 2 : 0), c->y + (c->h > 0 ? (c->h - dh) / 2 : 0));
-      return;
+      return media;
     }
+    return false;
   }
   lv_obj_t *t = label(u->scr, lnd_font_get(c->font), c->color, c->text);
   if (c->w > 0)
@@ -281,6 +298,7 @@ static void build_text(ui_screen_t *u, const lnd_widget_t *c)
     lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_CLIP);
   }
   lv_obj_set_pos(t, c->x, c->y);
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -722,7 +740,10 @@ static ui_screen_t *build_screen(const lnd_layout_t *layout, int index)
       build_pdm(u, w, c);
       break;
     case LND_WIDGET_TEXT:
-      build_text(u, c);
+      if (build_text(u, w, c))
+      {
+        break;  // keep the slot: it owns the picture and frees it with the screen
+      }
       continue;  // static, nothing to update
     }
     u->w_count++;

@@ -1,0 +1,51 @@
+{
+  "name": "streetmodstudio",
+  "productName": "StreetModStudio",
+  "version": "0.1.0",
+  "description": "Design dash faces and manage your StreetMod dash over Wi-Fi",
+  "main": "main.js",
+  "author": "Street Mod Performance",
+  "license": "MIT",
+  "scripts": {
+    "prepare-assets": "node scripts/prepare.js",
+    "start": "node scripts/prepare.js && electron .",
+    "dist": "node scripts/prepare.js && electron-builder --win --publish never",
+    "test": "node test/run.js"
+  },
+  "dependencies": {
+    "lv_font_conv": "^1.5.3",
+    "opentype.js": "^1.3.4"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.1.0",
+    "@fontsource/barlow-condensed": "^5.1.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.streetmodperformance.studio",
+    "productName": "StreetModStudio",
+    "files": [
+      "main.js",
+      "server.js",
+      "fonts.js",
+      "shell.html",
+      "studio/**",
+      "dash-www/**",
+      "node_modules/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "asar": false
+  }
+}

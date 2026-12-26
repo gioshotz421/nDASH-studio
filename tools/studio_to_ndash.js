@@ -1,5 +1,8 @@
-// Converts a Mustang Dash Studio layout (mustang-dash-layout.json) into an nDASH layout.
+// Converts a StreetModStudio layout (streetmodstudio-layout.json) into an nDASH layout.
 // Used by the Studio's "Export for dash" button (copied inline) and by tools/bake_studio_layout.js.
+// Returns {layout, warnings, fonts, pictures}: the fonts (computer fonts the faces use, one entry per size) and the pictures
+// that must be uploaded to the dash. opts.custom (font name -> {slug, em}), opts.resolved (layout font name -> metrics read
+// from the converted file) and opts.pictures (item id -> {file}) are supplied by the desktop app; without them only Barlow is used.
 // Returns {layout, warnings}. Temperatures and pressures follow nDASH: the signals stay deg C / kPa and the
 // dash shows deg F because the firmware default is display.temp = "f".
 (function (root) {
@@ -42,17 +45,32 @@
   }
   // value_dy that puts the digits' centre at yc (px from the tile's top edge); the tile has a 1 px border
   function valueDy(font, yc) {
-    const m = BM[font];
+    const m = typeof font === 'string' ? BM[font] : font;
     const baseline = yc + m.dtop - m.dh / 2;
     return Math.max(-100, Math.min(100, Math.round(baseline - (m.lh - m.base) - 1)));
   }
   // title_dy from the bottom-left default so the caption's baseline sits at y (tile border 1 px, bottom gap 4 px)
   function titleDy(font, h, baseline) {
-    const m = BM[font];
+    const m = typeof font === 'string' ? BM[font] : font;
     return Math.round((baseline - (m.lh - m.base) - 1) - (h - 2 - 4 - m.lh));
   }
 
-  function convert(doc) {
+  function convert(doc, opts) {
+    const cust = (opts && opts.custom) || {}, resolved = (opts && opts.resolved) || {}, pics = (opts && opts.pictures) || {};
+    const needFonts = new Map(), usedPics = [];
+    // A font of this computer for item i: kind 'digits' (numbers) or 'text'; px is the size the Barlow choice would use.
+    // Returns {name, m} (layout font name, line metrics) or null when the item uses the default face.
+    function cfont(i, kind, px) {
+      const c = i.font && cust[i.font];
+      if (!c) return null;
+      const size = Math.max(10, Math.min(kind === 'digits' ? 170 : 90, Math.round(px)));
+      const name = 'sm_' + c.slug + '_' + size + (kind === 'digits' ? 'd' : '');
+      needFonts.set(name, {name, fontName: i.font, size, kind});
+      const e = c.em;
+      const m = resolved[name] || {lh: Math.round((e.asc - e.desc) * size), base: Math.round(-e.desc * size), adv: Math.round(e.adv * size),
+        dh: Math.max(1, Math.round((e.digitTop - e.digitBottom) * size)), dtop: Math.max(1, Math.round(e.digitTop * size))};
+      return {name, m};
+    }
     const warn = [], sig = {}, used = [];
     const ch = (k) => CHAN[k];
     // pass 1: signal ranges and alarms
@@ -98,8 +116,16 @@
         const base = {x, y, w: W, h: H};
         if (i.type === 'text') {
           if (/streetmod/i.test(String(i.label || '').replace(/\s/g, ''))) { w.push({type: 'text', x, y, w: W, h: H, text: 'img:smp_logo', font: '20', color: '#ffffff'}); continue; }  // the built-in logo picture
-          const lab = String(i.label || '').slice(0, 40), px = Math.min(H * 0.85, W / Math.max(3, lab.length) * 2), tf = txf(px), m = BM[tf];
+          const lab = String(i.label || '').slice(0, 40), px = Math.min(H * 0.85, W / Math.max(3, lab.length) * 2);
+          const cf = cfont(i, 'text', px), tf = cf ? cf.name : txf(px), m = cf ? cf.m : BM[tf];
           w.push({type: 'text', x, y: Math.round(y + H * 0.78 - (m.lh - m.base)), w: W, h: H, text: lab, font: tf, color: hex(i.color, '#ffffff')});
+          continue;
+        }
+        if (i.type === 'picture') {
+          const p = pics[i.id];
+          if (!p || !p.file) { warn.push(`${name}: a picture was left out (pictures go to the dash with Send to dash)`); continue; }
+          usedPics.push({id: i.id, file: p.file, w: W, h: H});
+          w.push({type: 'text', x, y, w: W, h: H, text: 'img:' + p.file, font: '20', color: '#ffffff'});
           continue;
         }
         if (!c) continue;
@@ -107,13 +133,15 @@
         if (i.dec !== undefined && +i.dec !== decOf[c.s]) common.decimals = +i.dec;
         if (i.type === 'number') {
           const chars = Math.max(2, Math.round(+i.max) >= 100 ? 3 : 2) + (+i.dec ? 2 : 0) + (c.s === 'rpm' ? 1 : 0);
-          const vf = valueFont(W, H, chars), cp = Math.min(24, H * 0.19), tfont = txf(cp);
+          const dEm = i.font && cust[i.font] ? cust[i.font].em : null;
+          const cv = dEm ? cfont(i, 'digits', Math.min(H * 0.50 / Math.max(0.3, dEm.digitTop - dEm.digitBottom), (W - 12) / (chars * Math.max(0.3, dEm.adv)))) : null;
+          const vf = cv ? cv.name : valueFont(W, H, chars), cp = Math.min(24, H * 0.19), ct = cfont(i, 'text', cp), tfont = ct ? ct.name : txf(cp);
           const t = Object.assign({type: 'tile'}, base, common, {
             font: vf, color: hex(i.color, '#ffffff'), bg_color: hex(i.fill, '#0d1014'), border_w: 1, border_color: '#272d36', radius: 8, pad: 0, align: 'center',
             accent: 'none', title_font: tfont, title_color: '#8d99a8', show_unit: false, zone_bg: true});
           const lab = String(i.label || '').toUpperCase(), un = c.unit && c.unit !== 'rpm' ? '  ' + c.unit : '';
-          if (lab.trim() || un.trim()) { t.text = (lab + un).trim().slice(0, 24); t.title_dx = 11; t.title_dy = titleDy(tfont, H, Math.min(28, H * 0.22) + 2); } else t.show_title = false;
-          t.value_dy = valueDy(vf, H * 0.58);
+          if (lab.trim() || un.trim()) { t.text = (lab + un).trim().slice(0, 24); t.title_dx = 11; t.title_dy = titleDy(ct ? ct.m : tfont, H, Math.min(28, H * 0.22) + 2); } else t.show_title = false;
+          t.value_dy = valueDy(cv ? cv.m : vf, H * 0.58);
           w.push(t);
         } else if (i.type === 'bar' || i.type === 'vbar') {
           w.push(Object.assign({type: 'bar'}, base, common, {vertical: i.type === 'vbar', color: hex(i.color, '#35d07f'), bg_color: hex(i.fill, '#0d1014'), border_w: 2, border_color: '#272d36', radius: 6}));
@@ -122,6 +150,11 @@
           w.push(Object.assign({type: 'dial'}, {x: x + Math.round((W - d) / 2), y: y + Math.round((H - d) / 2), w: d}, common, {
             ticks: c.s === 'rpm' ? 14 : 11, major_every: c.s === 'rpm' ? 2 : 2, label_div: c.s === 'rpm' ? 1000 : 1, bezel_color: '#2b323b', tick_color: '#ffffff', label_color: '#ffffff', label_font: big ? 'barlowd_36' : 'barlowd_30',
             bg_color: hex(i.fill, '#0d1014'), center_value: true, cv_font: dig(d * 0.42 * 0.5 * 1.0 + (big ? 8 : 0)), cv_color: hex(i.color, '#ffffff'), center_text: String(i.label || '').slice(0, 15), ct_font: txf(d * 0.105), ct_color: '#8d99a8', zone_w: 14}));
+          if (i.font && cust[i.font]) {
+            const a = w[w.length - 1], e = cust[i.font].em, want = d * 0.42 * 0.5 + (big ? 8 : 0);
+            a.cv_font = cfont(i, 'digits', want * 0.7 / Math.max(0.3, e.digitTop - e.digitBottom)).name;
+            a.ct_font = cfont(i, 'text', d * 0.105).name;
+          }
         } else if (i.type === 'sweep') {
           const st = i.style || 'curve', mark = c.s === 'rpm', rtl = i.dir === 'rtl';
           const span = (+i.max - +i.min) || 1, bg = hex(sc.bg, '#000000');
@@ -149,12 +182,13 @@
       screens.push({bg_color: hex(sc.bg, '#000000'), widgets: w});
     });
     if (screens.length > 8) warn.push(`${screens.length} screens, the dash allows 8`);
+    if (needFonts.size > 16) warn.push(`${needFonts.size} font sizes from this computer are used, the dash loads up to 16`);
     const layout = {version: 1, signals, screens};
     const gr = doc.gear;
     if (gr && Array.isArray(gr.ratios) && +gr.axle > 0 && +gr.tire > 0) layout.gear = {ratios: gr.ratios.map(Number).filter((x) => x > 0.1).slice(0, 8), axle: +gr.axle, tire: +gr.tire};
     const size = JSON.stringify(layout).length;
     if (size > 24576) warn.push(`layout is ${size} bytes, the dash stores up to 24576`);
-    return {layout, warnings: warn, size};
+    return {layout, warnings: warn, size, fonts: [...needFonts.values()], pictures: usedPics};
   }
   if (typeof module !== 'undefined') module.exports = {convert};
   else root.toNdash = convert;

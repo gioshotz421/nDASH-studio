@@ -1,0 +1,28 @@
+name: StreetModStudio app
+
+on:
+  push:
+    branches: [ms3]
+    paths: ['studio-app/**', 'tools/studio_to_ndash.js', 'www/**', '.github/workflows/studio-app.yaml']
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: studio-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: node scripts/prepare.js
+      - name: Build the installer
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreetModStudio-windows
+          path: |
+            studio-app/dist/*.exe
