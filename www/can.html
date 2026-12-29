@@ -19,6 +19,8 @@
           <div class="mb-3">
             <label class="form-label" for="bitrate" data-i18n="can_bitrate"></label>
             <select class="form-select" id="bitrate"></select>
+            <input class="form-control mt-2" id="bitrateCustom" type="number" min="10000" max="1000000" step="1000" hidden data-i18n-placeholder="can_bitrate_custom_ph">
+            <div class="form-text" data-i18n="can_bitrate_hint"></div>
           </div>
           <div class="mb-1">
             <label class="form-label" for="mode" data-i18n="can_mode"></label>
@@ -56,6 +58,8 @@
       <div class="ms-auto d-flex flex-wrap gap-2">
         <button class="btn btn-sm btn-outline-light" id="mapExpand" data-i18n-title="can_expand_all"><i class="fas fa-angles-down"></i></button>
         <button class="btn btn-sm btn-outline-light" id="mapCollapse" data-i18n-title="can_collapse_all"><i class="fas fa-angles-up"></i></button>
+        <button class="btn btn-sm btn-outline-light" id="dbcImport" data-i18n-title="can_dbc_hint"><i class="fas fa-file-import me-1"></i><span data-i18n="can_dbc"></span></button>
+        <input type="file" id="dbcFile" accept=".dbc,.txt,text/plain" hidden>
         <button class="btn btn-sm btn-outline-light" id="mapAdd"><i class="fas fa-plus me-1"></i><span data-i18n="can_add"></span></button>
         <button class="btn btn-sm btn-outline-light" id="mapReload"><i class="fas fa-download me-1"></i><span data-i18n="can_reload"></span></button>
         <button class="btn btn-sm btn-outline-light" id="mapReset" data-i18n-title="can_preset_hint"><i class="fas fa-arrow-rotate-left me-1"></i><span data-i18n="can_preset"></span></button>
@@ -89,8 +93,22 @@
     </div>
   </div>
 </div>
+<div id="dbcBox" class="dbc-overlay" hidden>
+  <div class="dbc-panel">
+    <div class="d-flex align-items-center mb-2"><h5 class="mb-0" data-i18n="can_dbc_title"></h5><button class="btn btn-sm btn-outline-light ms-auto" id="dbcClose" aria-label="Close"><i class="fas fa-xmark"></i></button></div>
+    <div class="small text-muted mb-2" id="dbcInfo"></div>
+    <div class="dbc-list" id="dbcList"></div>
+    <div class="small text-warning mt-2" id="dbcProblems"></div>
+    <details class="small mt-2" id="dbcSkippedBox" hidden><summary data-i18n="can_dbc_skipped"></summary><div id="dbcSkipped" class="text-muted"></div></details>
+    <div class="form-check mt-3" id="dbcBitrateRow" hidden><input class="form-check-input" type="checkbox" id="dbcBitrate" checked><label class="form-check-label" for="dbcBitrate" id="dbcBitrateLbl"></label></div>
+    <div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="dbcReplace"><label class="form-check-label" for="dbcReplace" data-i18n="can_dbc_replace"></label></div>
+    <div class="d-flex gap-2 mt-3"><button class="btn btn-accent" id="dbcDo"><i class="fas fa-check me-1"></i><span data-i18n="can_dbc_add"></span></button><button class="btn btn-outline-light" id="dbcCancel" data-i18n="can_cancel"></button></div>
+    <div class="form-text mt-2" data-i18n="can_dbc_after"></div>
+  </div>
+</div>
 <script src="/i18n.js"></script>
 <script src="/nd.js"></script>
+<script src="/dbc.js"></script>
 <script src="/can.js"></script>
 </body>
 </html>

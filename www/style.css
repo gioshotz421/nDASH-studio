@@ -222,3 +222,15 @@ details.prop-group[open] > summary { color: var(--nd-accent); }
 .sig-chk { flex-direction: row; align-items: center; gap: .5rem; align-self: end; padding-bottom: .35rem; }
 .sig-chk > span { font-size: .85rem; color: var(--nd-text); }
 @media (max-width: 767.98px) { .sig-body { grid-template-columns: 1fr 1fr; } .sig-sum { flex-direction: column; gap: 0; } }
+
+/* DBC import dialog (can.html) */
+.dbc-overlay{position:fixed;inset:0;z-index:1080;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+.dbc-overlay[hidden]{display:none}
+.dbc-panel{background:var(--bs-body-bg,#1c1f24);color:var(--bs-body-color,#e6e8eb);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:16px;width:min(920px,100%);max-height:92vh;overflow:auto}
+.dbc-list{max-height:48vh;overflow:auto;border:1px solid rgba(255,255,255,.12);border-radius:8px}
+.dbc-row{display:grid;grid-template-columns:24px minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.08)}
+.dbc-row:last-child{border-bottom:0}
+.dbc-row .meta{font-size:.78rem;opacity:.7;overflow-wrap:anywhere}
+.dbc-row.bad{background:rgba(255,176,0,.12)}
+.dbc-row .note{grid-column:2 / -1;font-size:.75rem;color:#7bd88f}
+@media (max-width:640px){.dbc-row{grid-template-columns:24px 1fr}.dbc-row .meta,.dbc-row .pick{grid-column:2}}

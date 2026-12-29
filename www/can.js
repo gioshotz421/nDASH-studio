@@ -282,8 +282,9 @@ async function loadSettings() {
   if (!r.ok) return;
   // A value outside the presets (set earlier by other means) stays selectable.
   const list = BITRATES.includes(r.data.bitrate) ? BITRATES : [...BITRATES, r.data.bitrate].sort((a, b) => a - b);
-  $('bitrate').innerHTML = list.map((b) => `<option value="${b}">${b / 1000} kbit/s</option>`).join('');
+  fillBitrates(list);
   $('bitrate').value = r.data.bitrate;
+  showCustomBitrate();
   $('mode').value = r.data.mode;
   $('heartbeat').checked = r.data.heartbeat;
   $('demo').checked = r.data.demo;
@@ -312,9 +313,21 @@ async function loadState() {
   lastCan = r.data;
   renderState();
 }
+function fillBitrates(list) {
+  $('bitrate').innerHTML = list.map((b) => `<option value="${b}">${b / 1000} kbit/s</option>`).join('') +
+    `<option value="custom">${t('can_bitrate_custom')}</option>`;
+}
+function showCustomBitrate() {
+  const on = $('bitrate').value === 'custom';
+  $('bitrateCustom').hidden = !on;
+  if (on && !$('bitrateCustom').value) $('bitrateCustom').value = lastCan && lastCan.bitrate ? lastCan.bitrate : 500000;
+}
+$('bitrate').onchange = showCustomBitrate;
 $('save').onclick = async () => {
+  const rate = $('bitrate').value === 'custom' ? Number($('bitrateCustom').value) : Number($('bitrate').value);
+  if (!(rate >= 10000 && rate <= 1000000)) { toast(t('can_err_bitrate'), false); return; }
   const r = await api('POST', '/api/can', {
-    bitrate: Number($('bitrate').value), mode: $('mode').value, heartbeat: $('heartbeat').checked, demo: $('demo').checked,
+    bitrate: rate, mode: $('mode').value, heartbeat: $('heartbeat').checked, demo: $('demo').checked,
   });
   toast(r.ok ? t('can_cfg_applied') : t('can_err_apply') + ': ' + errText(r), r.ok);
 };
@@ -377,6 +390,120 @@ $('frames').addEventListener('click', (ev) => {
   addEntry({ id: hexId(id, ext), ext });
   document.querySelector(`[data-r="${selRow}:signal"]`).focus();
 });
+
+
+// ---------------------------------------------------------------------------
+// DBC import: read signals from a .dbc file, choose which ones and what the dash calls them, add them to the table.
+// Nothing reaches the dash until Apply is pressed on the table.
+// ---------------------------------------------------------------------------
+let dbcResult = null, dbcFileName = '';
+const dashNames = () => [...document.querySelectorAll('#sigNames option')].map((o) => o.value);
+
+function dbcRowHtml(i, s) {
+  const names = dashNames();
+  const opts = '<option value="">-</option>' + names.map((n) => `<option value="${esc(n)}" ${n === s.dash ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  return `<div class="dbc-row" data-i="${i}"><input class="form-check-input" type="checkbox" data-dbc-on="${i}" ${s.on ? 'checked' : ''}>` +
+    `<div><b>${esc(s.name)}</b><div class="meta">${esc(s.message)} · ${hexId(s.id, s.ext)}${s.ext ? ' · 29' : ''} · ${t('can_bits_sum', { s: s.start, l: s.len })} · ${s.order === 'motorola' ? 'Motorola' : 'Intel'}${s.unit ? ' · ' + esc(s.unit) : ''}</div></div>` +
+    `<div class="pick"><select class="form-select form-select-sm" data-dbc-pick="${i}" title="${t('can_dbc_pick')}">${opts}</select></div>` +
+    `<div class="pick"><input class="form-control form-control-sm" data-dbc-name="${i}" maxlength="15" value="${esc(s.target)}" list="sigNames" placeholder="${t('can_dbc_pick')}"></div>` +
+    `<div class="note" data-dbc-note="${i}">${esc(s.note || '')}</div></div>`;
+}
+
+function dbcValidate() {
+  const sel = dbcResult.signals.filter((s) => s.on);
+  const probs = [];
+  const seen = {};
+  sel.forEach((s) => {
+    const n = NDDbc.sanitiseName(s.target);
+    s.bad = false;
+    if (!n) { s.bad = true; if (!probs.includes(t('can_dbc_name'))) probs.push(t('can_dbc_name')); }
+    else if (seen[n]) { s.bad = true; probs.push(t('can_dbc_dup', { n })); }
+    seen[n] = true;
+  });
+  const replace = $('dbcReplace').checked;
+  const room = MAP_MAX - (replace ? 0 : entries.filter((e) => !sel.some((s) => NDDbc.sanitiseName(s.target) === e.signal)).length);
+  if (sel.length > room) probs.push(t('can_dbc_room', { max: MAP_MAX, n: sel.length }));
+  document.querySelectorAll('#dbcList .dbc-row').forEach((row) => row.classList.toggle('bad', !!dbcResult.signals[Number(row.dataset.i)].bad));
+  $('dbcProblems').innerHTML = [...new Set(probs)].map(esc).join('<br>');
+  $('dbcDo').disabled = !sel.length || probs.length > 0;
+}
+
+function dbcRender() {
+  const r = dbcResult;
+  $('dbcInfo').textContent = t('can_dbc_info', { file: dbcFileName, sigs: r.signals.length, msgs: r.messages, skipped: r.skipped.length });
+  $('dbcList').innerHTML = r.signals.length ? r.signals.map((s, i) => dbcRowHtml(i, s)).join('') : `<div class="p-3 text-muted">${t('can_dbc_none')}</div>`;
+  $('dbcSkippedBox').hidden = !r.skipped.length;
+  $('dbcSkipped').innerHTML = r.skipped.slice(0, 200).map((s) => `${esc(s.message)} / ${esc(s.name)}: ${esc(s.why)}`).join('<br>');
+  $('dbcBitrateRow').hidden = !r.bitrate;
+  if (r.bitrate) $('dbcBitrateLbl').textContent = t('can_dbc_bitrate', { b: r.bitrate / 1000 });
+  dbcValidate();
+}
+
+function dbcOpen(text, fileName) {
+  let r;
+  try { r = NDDbc.parse(text); } catch (e) { toast(t('can_dbc_none'), false); return; }
+  dbcFileName = fileName;
+  // a signal guessed as a dash signal is selected; the rest start unselected, named after themselves
+  const taken = new Set();
+  r.signals.forEach((s) => {
+    s.on = !!s.dash && !taken.has(s.dash);
+    if (s.on) taken.add(s.dash);
+    s.target = s.dash || NDDbc.sanitiseName(s.name);
+    s.note = s.dash ? NDDbc.convert(s, s.dash).note : '';
+  });
+  dbcResult = r;
+  $('dbcReplace').checked = false;
+  dbcRender();
+  $('dbcBox').hidden = false;
+}
+
+$('dbcImport').onclick = () => { $('dbcFile').value = ''; $('dbcFile').click(); };
+$('dbcFile').onchange = () => {
+  const f = $('dbcFile').files[0];
+  if (!f) return;
+  if (f.size > 8e6) { toast(t('can_dbc_none'), false); return; }
+  const rd = new FileReader();
+  rd.onload = () => dbcOpen(String(rd.result), f.name);
+  rd.readAsText(f);
+};
+$('dbcClose').onclick = $('dbcCancel').onclick = () => { $('dbcBox').hidden = true; dbcResult = null; };
+$('dbcReplace').onchange = () => dbcResult && dbcValidate();
+$('dbcList').addEventListener('input', (ev) => {
+  const el = ev.target, d = el.dataset;
+  const idx = d.dbcOn !== undefined ? d.dbcOn : d.dbcPick !== undefined ? d.dbcPick : d.dbcName;
+  if (idx === undefined || !dbcResult) return;
+  const s = dbcResult.signals[Number(idx)];
+  const row = el.closest('.dbc-row');
+  if (d.dbcOn !== undefined) s.on = el.checked;
+  if (d.dbcPick !== undefined) {
+    s.dash = el.value;
+    if (el.value) { s.target = el.value; row.querySelector('[data-dbc-name]').value = el.value; s.on = true; row.querySelector('[data-dbc-on]').checked = true; }
+  }
+  if (d.dbcName !== undefined) { s.target = el.value; if (dashNames().includes(el.value)) { s.dash = el.value; row.querySelector('[data-dbc-pick]').value = el.value; } }
+  // unit conversion follows the dash signal that the name stands for
+  s.note = NDDbc.convert(s, dashNames().includes(s.target) ? s.target : '').note;
+  row.querySelector('[data-dbc-note]').textContent = s.note;
+  dbcValidate();
+});
+$('dbcDo').onclick = () => {
+  const sel = dbcResult.signals.filter((s) => s.on);
+  // units are converted only for names the dash knows; any other name keeps the file's units
+  const rows = sel.map((s) => NDDbc.toEntry(s, s.target));
+  if ($('dbcReplace').checked) entries = [];
+  const names = new Set(rows.map((e) => e.signal));
+  entries = entries.filter((e) => !names.has(e.signal)).concat(rows);
+  if (entries.length > MAP_MAX) { toast(t('can_max_rows', { n: MAP_MAX }), false); return; }
+  if (dbcResult.bitrate && $('dbcBitrate').checked && !$('dbcBitrateRow').hidden) {
+    if (!BITRATES.includes(dbcResult.bitrate)) fillBitrates([...BITRATES, dbcResult.bitrate].sort((a, b) => a - b));
+    $('bitrate').value = String(dbcResult.bitrate);
+    showCustomBitrate();
+  }
+  $('dbcBox').hidden = true;
+  dbcResult = null;
+  selRow = -1; openRows.clear();
+  renderRows();
+  toast(t('can_dbc_added', { n: rows.length }));
+};
 
 // ---------------------------------------------------------------------------
 async function loadSignalNames() {
