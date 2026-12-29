@@ -1,0 +1,14 @@
+[
+ {
+  "id": "ms3",
+  "name": "MegaSquirt MS3 (dash broadcast)"
+ },
+ {
+  "id": "haltech",
+  "name": "Haltech Elite / Nexus (broadcast V2)"
+ },
+ {
+  "id": "holley",
+  "name": "Holley EFI (Terminator X / HP / Dominator)"
+ }
+]

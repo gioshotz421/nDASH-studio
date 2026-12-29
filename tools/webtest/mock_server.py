@@ -382,6 +382,13 @@ def can_map_is_valid(text):
                 return False
             if not _field_fits(start, length, order == "motorola"):
                 return False
+            if e.get("float") is True and length != 32:
+                return False          # a float field has to be 32 bits long
+            if "mask" in e:
+                m = e["mask"]
+                m = int(m, 0) if isinstance(m, str) else int(m)
+                if m <= 0 or m > (0x1FFFFFFF if ext else 0x7FF):
+                    return False
         except (KeyError, ValueError, TypeError):
             return False
     return True

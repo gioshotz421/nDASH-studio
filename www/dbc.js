@@ -26,14 +26,16 @@
   // Which dash signal does a DBC signal look like? Returns a dash signal name or ''.
   const GUESS = [
     ['rpm', /^(engine_?)?(rpm|speed_?rpm|eng_?spd|engine_?speed)$|^rpm|engine.?speed/i, null],
-    ['coolant', /coolant|^clt|^ect|water.?temp|engine.?temp|eng_?t$/i, null],
+    ['coolant', /coolant|^clt|^cts|^ect|water.?temp|engine.?temp|eng_?t$/i, null],
     ['iat', /^iat|intake.?(air)?.?temp|air.?temp|^mat$/i, null],
     ['tps', /^tps|throttle|^tp$|pedal/i, null],
     ['map', /^map|manifold|boost/i, null],
-    ['afr', /^afr|lambda|^o2|wideband/i, null],
+    ['afr', /^afr|air.?fuel|lambda|^o2|wideband/i, null],
     ['adv', /^adv|timing|ignition.?(angle|adv)|spark/i, null],
     ['vbat', /^vbat|batt|^vb$|supply.?v|^volt/i, null],
     ['speed', /^speed|^vss|veh.?speed|veh_?spd|wheel.?speed|road.?speed/i, null],
+    ['oil_pressure', /oil.?press/i, null],
+    ['fuel_pressure', /fuel.?press/i, null],
     ['gear', /gear/i, null],
     ['fuel_level', /fuel.?level|^fuel$|tank/i, null],
   ];
@@ -73,7 +75,7 @@
   function parse(text) {
     const lines = String(text).split(/\r?\n/);
     let msg = null, bitrate = 0;
-    const sigs = [], skipped = [], floats = new Set();
+    const sigs = [], skipped = [], floats = new Map();   // floats: 'id:name' -> 1 (float) or 2 (double)
     let messages = 0;
     for (const line of lines) {
       let m = BAUD_RE.exec(line);
@@ -84,7 +86,7 @@
         continue;
       }
       m = VALTYPE_RE.exec(line);
-      if (m) { floats.add(m[1] + ':' + m[2]); continue; }
+      if (m) { floats.set(m[1] + ':' + m[2], Number(m[3])); continue; }
       m = MSG_RE.exec(line);
       if (m) {
         const raw = Number(m[1]);
@@ -105,10 +107,12 @@
     }
     const signals = [];
     for (const { sig, msg } of sigs) {
+      const kind = floats.get(sig.rawId + ':' + sig.name) || 0;
       const skip = (why) => skipped.push({ name: sig.name, message: sig.message, why });
       if (msg.dlc > 8) skip('CAN FD frame (more than 8 bytes)');
       else if (sig.mux) skip('multiplexed signal (the dash table cannot select by a mux byte)');
-      else if (floats.has(sig.rawId + ':' + sig.name)) skip('floating point signal');
+      else if (kind === 2) skip('64-bit floating point signal');
+      else if (kind === 1 && sig.len !== 32) skip('floating point signal that is not 32 bits');
       else if (!(sig.len >= 1 && sig.len <= 32)) skip('longer than 32 bits');
       else if (!fits(sig.start, sig.len, sig.motorola)) skip('does not fit in the 8 data bytes');
       else if (!Number.isFinite(sig.factor) || !Number.isFinite(sig.offset)) skip('unreadable factor or offset');
@@ -117,7 +121,7 @@
         const n = normalise(dash, sig.unit, sig.factor, sig.offset);
         signals.push({
           message: sig.message, id: sig.id, ext: sig.ext, name: sig.name, unit: sig.unit, start: sig.start, len: sig.len,
-          order: sig.motorola ? 'motorola' : 'intel', signed: sig.signed, factor: sig.factor, offset: sig.offset,
+          order: sig.motorola ? 'motorola' : 'intel', signed: sig.signed, isFloat: kind === 1, factor: sig.factor, offset: sig.offset,
           dash, convFactor: n.factor, convOffset: n.offset, note: n.note,
         });
       }
@@ -132,16 +136,23 @@
   }
 
   // A parsed signal -> a row of the CAN table (format of can_map.h)
-  function toEntry(sig, dashName) {
+  // opts.mask: a number; the frame ID is compared with it applied (Holley ignores the serial number in the low 11 bits)
+  function toEntry(sig, dashName, opts) {
     const c = convert(sig, dashName);
     const round = (x) => Math.round(x * 1e8) / 1e8;
-    return {
+    const e = {
       signal: sanitiseName(dashName), id: '0x' + sig.id.toString(16).toUpperCase(), ext: !!sig.ext, start: sig.start, len: sig.len,
       order: sig.order, signed: !!sig.signed, factor: round(c.factor), offset: round(c.offset), timeout: 2000,
     };
+    if (sig.isFloat) { e.float = true; e.signed = false; }
+    if (opts && opts.mask && sig.ext) e.mask = '0x' + (opts.mask >>> 0).toString(16).toUpperCase();
+    return e;
   }
 
-  const api = { parse, toEntry, convert, guessDash, sanitiseName, fits };
+  // Holley IDs: command bit 28 and target 111 set, source ID in bits 13:11, ECU serial in the low 11 bits
+  const HOLLEY_MASK = 0x1FFFF800;
+  const looksHolley = (r) => r.signals.some((x) => x.isFloat && x.ext && (x.id & 0x1E000000) === 0x1E000000);
+  const api = { HOLLEY_MASK, looksHolley, parse, toEntry, convert, guessDash, sanitiseName, fits };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.NDDbc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

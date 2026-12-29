@@ -42,6 +42,12 @@ function extract(e, bytes) {
     const bit = ((bytes[pos >> 3] || 0) >> (pos & 7)) & 1;
     if (e.order === 'motorola') raw = raw * 2 + bit; else raw += bit * Math.pow(2, i);
   });
+  if (e.float) {                       // IEEE 754 single precision, as the firmware reads it
+    const dv = new DataView(new ArrayBuffer(4));
+    dv.setUint32(0, raw >>> 0);
+    const f = dv.getFloat32(0);
+    return Number.isFinite(f) ? f * e.factor + e.offset : 0;
+  }
   if (e.signed && raw >= Math.pow(2, e.len - 1)) raw -= Math.pow(2, e.len);
   return raw * e.factor + e.offset;
 }
@@ -51,6 +57,30 @@ function parseId(s) {
   if (s === '') return NaN;
   const n = /^0x/i.test(s) ? parseInt(s, 16) : (/^[0-9a-f]+$/i.test(s) && /[a-f]/i.test(s) ? parseInt(s, 16) : parseInt(s, 10));
   return Number.isFinite(n) ? n : NaN;
+}
+
+// "mask" is a hex text like 0x1FFFF800; empty = the whole ID must match
+function parseMask(s) {
+  s = String(s === undefined || s === null ? '' : s).trim();
+  if (s === '') return 0;
+  const n = /^0x/i.test(s) ? parseInt(s, 16) : (/^[0-9a-f]+$/i.test(s) && /[a-f]/i.test(s) ? parseInt(s, 16) : parseInt(s, 10));
+  return Number.isFinite(n) && n > 0 ? n : NaN;
+}
+// Does the frame (id, ext) belong to the row? Same rule as the firmware.
+function rowMatches(e, id, ext) {
+  if (!!e.ext !== !!ext) return false;
+  const rid = parseId(e.id), m = parseMask(e.mask);
+  if (Number.isNaN(rid) || Number.isNaN(m)) return false;
+  return m ? (((id & m) >>> 0) === ((rid & m) >>> 0)) : id === rid;
+}
+function frameFor(e) {
+  const m = parseMask(e.mask);
+  if (!m) return frames[`${parseId(e.id)}:${e.ext ? 1 : 0}`];
+  for (const k of Object.keys(frames)) {
+    const [id, ext] = k.split(':');
+    if (rowMatches(e, Number(id), ext === '1')) return frames[k];
+  }
+  return undefined;
 }
 
 // Problems of every row: {rowIndex: [text, ...]}
@@ -66,6 +96,9 @@ function validate() {
     const id = parseId(e.id);
     if (Number.isNaN(id) || id < 0 || id > 0x1FFFFFFF) p.push(t('can_e_id'));
     else if (!e.ext && id > 0x7FF) p.push(t('can_e_ext'));
+    const mk = parseMask(e.mask);
+    if (Number.isNaN(mk) || mk > (e.ext ? 0x1FFFFFFF : 0x7FF)) p.push(t('can_e_mask'));
+    if (e.float && e.len !== 32) p.push(t('can_e_float'));
     if (!(e.start >= 0 && e.start <= 63)) p.push(t('can_e_start'));
     if (!(e.len >= 1 && e.len <= 32)) p.push(t('can_e_len'));
     else if (e.start >= 0 && e.start <= 63 && !fieldBits(e.start, e.len, e.order === 'motorola')) p.push(t('can_e_fit'));
@@ -81,6 +114,8 @@ function toJson() {
     entries: entries.map((e) => ({
       signal: e.signal, id: '0x' + parseId(e.id).toString(16).toUpperCase(), ext: !!e.ext, start: e.start, len: e.len,
       order: e.order, signed: !!e.signed, factor: e.factor, offset: e.offset, timeout: e.timeout,
+      ...(e.float ? { float: true } : {}),
+      ...(parseMask(e.mask) ? { mask: '0x' + parseMask(e.mask).toString(16).toUpperCase() } : {}),
     })),
   });
 }
@@ -91,6 +126,7 @@ function fromJson(text) {
     signal: e.signal || '', id: typeof e.id === 'number' ? '0x' + e.id.toString(16).toUpperCase() : String(e.id),
     ext: !!e.ext, start: e.start || 0, len: e.len === undefined ? 8 : e.len, order: e.order || 'intel', signed: !!e.signed,
     factor: e.factor === undefined ? 1 : e.factor, offset: e.offset || 0, timeout: e.timeout === undefined ? 2000 : e.timeout,
+    float: !!e.float, mask: e.mask === undefined || e.mask === 0 ? '' : (typeof e.mask === 'number' ? '0x' + e.mask.toString(16).toUpperCase() : String(e.mask)),
   }));
 }
 
@@ -109,7 +145,7 @@ function updateMapState() {
 // Table
 // ---------------------------------------------------------------------------
 function liveText(e) {
-  const f = frames[`${parseId(e.id)}:${e.ext ? 1 : 0}`];
+  const f = frameFor(e);
   if (!f) return '<span class="text-muted">-</span>';
   const v = extract(e, f.bytes);
   return Number.isNaN(v) ? '<span class="text-muted">-</span>' : (Math.round(v * 1000) / 1000).toString();
@@ -125,7 +161,7 @@ function summaryOf(e) {
   const order = e.order === 'motorola' ? 'Motorola' : 'Intel';
   return `<span class="sig-name">${esc(e.signal) || '-'}</span>` +
     `<span class="sig-id">${esc(e.id)}${e.ext ? ' · 29' : ''}</span>` +
-    `<span class="sig-bits">${t('can_bits_sum', { s: esc(e.start), l: esc(e.len) })} · ${order}</span>`;
+    `<span class="sig-bits">${t('can_bits_sum', { s: esc(e.start), l: esc(e.len) })} · ${order}${e.float ? ' · float' : ''}${parseMask(e.mask) ? ' · mask' : ''}</span>`;
 }
 
 function renderRows() {
@@ -143,7 +179,8 @@ function renderRows() {
       n('start', t('can_start'), 'type="number" min="0" max="63"') + n('len', t('can_len'), 'type="number" min="1" max="32"') +
       `<label class="sig-f"><span>${t('can_order')}</span><select class="form-select form-select-sm" data-r="${i}:order">` +
       `<option value="intel" ${e.order === 'intel' ? 'selected' : ''}>Intel</option><option value="motorola" ${e.order === 'motorola' ? 'selected' : ''}>Motorola</option></select></label>` +
-      chk('signed', t('can_signed')) +
+      chk('signed', t('can_signed')) + chk('float', t('can_float')) +
+      n('mask', t('can_mask'), `placeholder="${t('can_mask_ph')}"`) +
       n('factor', t('can_factor'), 'type="number" step="any"') + n('offset', t('can_offset'), 'type="number" step="any"') +
       n('timeout', t('can_timeout'), 'type="number" min="100" max="60000" step="100"') +
       `<div class="sig-apply"><button class="btn btn-sm btn-accent" data-apply="${i}"><i class="fas fa-check me-1"></i>${t('can_apply')}</button></div>` +
@@ -231,7 +268,7 @@ $('mapCollapse').onclick = () => { openRows.clear(); renderRows(); };
 
 function addEntry(base) {
   if (entries.length >= MAP_MAX) { toast(t('can_max_rows', { n: MAP_MAX }), false); return; }
-  entries.push(Object.assign({ signal: '', id: '0x200', ext: false, start: 0, len: 16, order: 'intel', signed: false, factor: 1, offset: 0, timeout: 2000 }, base));
+  entries.push(Object.assign({ signal: '', id: '0x200', ext: false, start: 0, len: 16, order: 'intel', signed: false, factor: 1, offset: 0, timeout: 2000, float: false, mask: '' }, base));
   selRow = entries.length - 1;
   openRows.add(selRow);                     // a new entry is filled in at once
   renderRows();
@@ -340,10 +377,9 @@ const prevBytes = {}, prevCount = {};
 let sniffRows = [];   // last reply, for redrawing on filter / table edits
 let sniffT = 0;
 
+// Is the frame taken by a row (its ID, or its ID under the row's mask)?
 function mappedIds() {
-  const set = new Set();
-  entries.forEach((e) => { const id = parseId(e.id); if (!Number.isNaN(id)) set.add(`${id}:${e.ext ? 1 : 0}`); });
-  return set;
+  return { has: (key) => { const [id, ext] = key.split(':'); return entries.some((e) => rowMatches(e, Number(id), ext === '1')); } };
 }
 
 function updateSniffer() {
@@ -393,6 +429,42 @@ $('frames').addEventListener('click', (ev) => {
 
 
 // ---------------------------------------------------------------------------
+// ECU presets (www/presets/*.json): load a ready table and bit rate into the editor. Nothing is sent to the dash
+// until Apply is pressed on the table (and on the Bus box for the bit rate).
+// ---------------------------------------------------------------------------
+async function loadPresetList() {
+  try {
+    const r = await fetch('/presets/index.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const list = await r.json();
+    $('presetPick').innerHTML = `<option value="">${t('can_preset_pick')}</option>` +
+      list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') +
+      `<option value="" disabled>${t('can_preset_obd')}</option>`;
+  } catch (e) { /* no presets on this build: the dropdown stays empty */ }
+}
+$('presetPick').onchange = async () => {
+  const id = $('presetPick').value;
+  if (!id) return;
+  try {
+    const r = await fetch('/presets/' + encodeURIComponent(id) + '.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const p = await r.json();
+    if (entries.length && !confirm(t('can_preset_load_confirm', { name: p.name }))) { $('presetPick').value = ''; return; }
+    entries = fromJson(p);
+    if (p.bitrate) {
+      if (![...$('bitrate').options].some((o) => o.value === String(p.bitrate))) fillBitrates([...BITRATES, p.bitrate].sort((a, b) => a - b));
+      $('bitrate').value = String(p.bitrate);
+      showCustomBitrate();
+    }
+    selRow = -1; openRows.clear(); renderRows();
+    $('presetNote').textContent = p.notes || '';
+    $('presetNote').hidden = !p.notes;
+    toast(t('can_preset_loaded', { name: p.name, kbit: p.bitrate ? p.bitrate / 1000 : '?' }));
+  } catch (e) { toast(t('can_err_load'), false); }
+  $('presetPick').value = '';
+};
+
+// ---------------------------------------------------------------------------
 // DBC import: read signals from a .dbc file, choose which ones and what the dash calls them, add them to the table.
 // Nothing reaches the dash until Apply is pressed on the table.
 // ---------------------------------------------------------------------------
@@ -403,7 +475,7 @@ function dbcRowHtml(i, s) {
   const names = dashNames();
   const opts = '<option value="">-</option>' + names.map((n) => `<option value="${esc(n)}" ${n === s.dash ? 'selected' : ''}>${esc(n)}</option>`).join('');
   return `<div class="dbc-row" data-i="${i}"><input class="form-check-input" type="checkbox" data-dbc-on="${i}" ${s.on ? 'checked' : ''}>` +
-    `<div><b>${esc(s.name)}</b><div class="meta">${esc(s.message)} · ${hexId(s.id, s.ext)}${s.ext ? ' · 29' : ''} · ${t('can_bits_sum', { s: s.start, l: s.len })} · ${s.order === 'motorola' ? 'Motorola' : 'Intel'}${s.unit ? ' · ' + esc(s.unit) : ''}</div></div>` +
+    `<div><b>${esc(s.name)}</b><div class="meta">${esc(s.message)} · ${hexId(s.id, s.ext)}${s.ext ? ' · 29' : ''} · ${t('can_bits_sum', { s: s.start, l: s.len })} · ${s.order === 'motorola' ? 'Motorola' : 'Intel'}${s.isFloat ? ' · float' : ''}${s.unit ? ' · ' + esc(s.unit) : ''}</div></div>` +
     `<div class="pick"><select class="form-select form-select-sm" data-dbc-pick="${i}" title="${t('can_dbc_pick')}">${opts}</select></div>` +
     `<div class="pick"><input class="form-control form-control-sm" data-dbc-name="${i}" maxlength="15" value="${esc(s.target)}" list="sigNames" placeholder="${t('can_dbc_pick')}"></div>` +
     `<div class="note" data-dbc-note="${i}">${esc(s.note || '')}</div></div>`;
@@ -453,6 +525,9 @@ function dbcOpen(text, fileName) {
   });
   dbcResult = r;
   $('dbcReplace').checked = false;
+  $('dbcFilter').value = '';
+  $('dbcMaskRow').hidden = !r.signals.some((x) => x.ext);
+  $('dbcMask').checked = NDDbc.looksHolley(r);
   dbcRender();
   $('dbcBox').hidden = false;
 }
@@ -468,6 +543,14 @@ $('dbcFile').onchange = () => {
 };
 $('dbcClose').onclick = $('dbcCancel').onclick = () => { $('dbcBox').hidden = true; dbcResult = null; };
 $('dbcReplace').onchange = () => dbcResult && dbcValidate();
+// the filter hides rows (the choices stay); big files such as a whole ECU have hundreds of signals
+$('dbcFilter').addEventListener('input', () => {
+  const q = $('dbcFilter').value.trim().toLowerCase();
+  document.querySelectorAll('#dbcList .dbc-row').forEach((row) => {
+    const s = dbcResult.signals[Number(row.dataset.i)];
+    row.hidden = !!q && !(`${s.name} ${s.message} ${s.unit}`.toLowerCase().includes(q) || s.on);
+  });
+});
 $('dbcList').addEventListener('input', (ev) => {
   const el = ev.target, d = el.dataset;
   const idx = d.dbcOn !== undefined ? d.dbcOn : d.dbcPick !== undefined ? d.dbcPick : d.dbcName;
@@ -488,7 +571,8 @@ $('dbcList').addEventListener('input', (ev) => {
 $('dbcDo').onclick = () => {
   const sel = dbcResult.signals.filter((s) => s.on);
   // units are converted only for names the dash knows; any other name keeps the file's units
-  const rows = sel.map((s) => NDDbc.toEntry(s, s.target));
+  const mask = $('dbcMask').checked ? NDDbc.HOLLEY_MASK : 0;
+  const rows = sel.map((s) => NDDbc.toEntry(s, s.target, { mask }));
   if ($('dbcReplace').checked) entries = [];
   const names = new Set(rows.map((e) => e.signal));
   entries = entries.filter((e) => !names.has(e.signal)).concat(rows);
@@ -516,6 +600,6 @@ async function loadSignalNames() {
 function onLangChange() { renderState(); renderRows(); }
 
 navbar('/can.html');
-loadSettings(); loadState(); loadMap(); loadFrames(); loadSignalNames();
+loadSettings(); loadState(); loadMap(); loadFrames(); loadSignalNames(); loadPresetList();
 setInterval(loadState, 2000);
 setInterval(loadFrames, 1000);

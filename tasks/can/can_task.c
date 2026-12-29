@@ -48,6 +48,7 @@ typedef struct {
   uint8_t count;
   struct {
     uint32_t id;
+    uint32_t mask;  // 0xFFFFFFFF = the whole ID
     bool ext;
   } f[LND_CAN_MAP_MAX + LND_PDM_CHANNELS + 1];
 } id_filter_t;
@@ -70,7 +71,7 @@ static bool filter_accepts(uint32_t id, bool ext)
   const id_filter_t *f = (const id_filter_t *)s_filter;
   for (int i = 0; i < f->count; i++)
   {
-    if (f->f[i].id == id && f->f[i].ext == ext)
+    if (f->f[i].ext == ext && (id & f->f[i].mask) == (f->f[i].id & f->f[i].mask))
     {
       return true;
     }
@@ -315,6 +316,11 @@ size_t lnd_can_sniffer_get(lnd_can_sniff_frame_t *out, size_t max)
 static lnd_can_map_t s_map;
 static int s_sig[LND_CAN_MAP_MAX];
 
+static inline uint32_t mask_of(const lnd_can_map_entry_t *e)
+{
+  return e->id_mask ? e->id_mask : 0xFFFFFFFFu;
+}
+
 // Takes the current table: signals get their ids and timeouts, the ISR filter is rebuilt
 // (the CAN table plus the PDM frames of its configuration).
 static void map_reload(void)
@@ -333,11 +339,12 @@ static void map_reload(void)
     bool seen = false;
     for (int k = 0; k < next->count && !seen; k++)
     {
-      seen = next->f[k].id == s_map.e[i].id && next->f[k].ext == s_map.e[i].ext;
+      seen = next->f[k].id == s_map.e[i].id && next->f[k].ext == s_map.e[i].ext && next->f[k].mask == mask_of(&s_map.e[i]);
     }
     if (!seen)
     {
       next->f[next->count].id = s_map.e[i].id;
+      next->f[next->count].mask = mask_of(&s_map.e[i]);
       next->f[next->count].ext = s_map.e[i].ext;
       next->count++;
     }
@@ -349,11 +356,12 @@ static void map_reload(void)
     bool seen = false;
     for (int k = 0; k < next->count && !seen; k++)
     {
-      seen = next->f[k].id == id && !next->f[k].ext;
+      seen = next->f[k].id == id && !next->f[k].ext && next->f[k].mask == 0xFFFFFFFFu;
     }
     if (!seen)
     {
       next->f[next->count].id = id;
+      next->f[next->count].mask = 0xFFFFFFFFu;
       next->f[next->count].ext = false;
       next->count++;
     }
@@ -367,7 +375,7 @@ static void decode(const can_rx_item_t *it)
   for (int i = 0; i < s_map.count; i++)
   {
     const lnd_can_map_entry_t *e = &s_map.e[i];
-    if (e->id == it->id && e->ext == it->ext)
+    if (lnd_can_map_match(e, it->id, it->ext))
     {
       lnd_signal_set(s_sig[i], lnd_can_map_extract(e, it->data));
     }

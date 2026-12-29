@@ -21,6 +21,13 @@
 // signal counts as lost: numbers show "--", the needle goes to the start of the scale.
 // "id" is a number or a string ("0x201"); "ext" tells an 11-bit ID from a 29-bit one.
 // Several entries may use the same frame; the same signal may appear only once.
+//
+// Two optional fields for ECUs that do not fit the plain model:
+//   "float": true  - a 32-bit field ("len": 32) holds an IEEE 754 single precision number
+//                    (Holley); "signed" is ignored. Bit order still applies.
+//   "mask": "0x1FFFF800" - a frame matches when (frame ID & mask) == (id & mask); without it
+//                    the whole ID must be equal. Holley puts the ECU's serial number in the
+//                    lowest 11 bits of every ID, so its table ignores them.
 
 #define LND_CAN_MAP_MAX 24
 #define LND_CAN_SIGNAL_NAME_LEN 16
@@ -32,6 +39,8 @@ typedef struct {
   uint8_t start, len;
   bool motorola;
   bool is_signed;
+  bool is_float;      // 32-bit IEEE float field
+  uint32_t id_mask;   // 0 = the whole ID must match
   float factor, offset;
   uint32_t timeout_ms;
 } lnd_can_map_entry_t;
@@ -63,4 +72,7 @@ uint32_t lnd_can_map_generation(void);
 
 // Takes the field of one entry out of an 8-byte frame: raw bits, sign, factor and
 // offset applied.
+// Does a received frame belong to this entry (ID, frame type and the optional mask)?
+bool lnd_can_map_match(const lnd_can_map_entry_t *e, uint32_t id, bool ext);
+
 float lnd_can_map_extract(const lnd_can_map_entry_t *e, const uint8_t data[8]);

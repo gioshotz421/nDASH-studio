@@ -30,11 +30,14 @@ const dbc = [
 const r = D.parse(dbc);
 assert.strictEqual(r.bitrate, 500000); ok('bitrate read from the file');
 const byName = Object.fromEntries(r.signals.map((s) => [s.name, s]));
-assert.deepStrictEqual(Object.keys(byName).sort(), ['BattV', 'CLT_F', 'MAP', 'Mux', 'VehSpeed', 'rpm']);
+assert.deepStrictEqual(Object.keys(byName).sort(), ['BattV', 'BigFloat', 'CLT_F', 'MAP', 'Mux', 'VehSpeed', 'rpm']);
 ok('usable signals found (CRLF file)');
 const why = Object.fromEntries(r.skipped.map((s) => [s.name, s.why]));
-assert.ok(/multiplexed/.test(why.MuxedVal) && /floating/.test(why.BigFloat) && /CAN FD/.test(why.Far) && /fit/.test(why.Overflow));
-ok('multiplexed, float, CAN FD and overflowing signals are skipped with a reason');
+assert.ok(/multiplexed/.test(why.MuxedVal) && /CAN FD/.test(why.Far) && /fit/.test(why.Overflow));
+ok('multiplexed, CAN FD and overflowing signals are skipped with a reason');
+assert.strictEqual(byName.BigFloat.isFloat, true); assert.strictEqual(D.toEntry(byName.BigFloat, 'x').float, true); ok('32-bit float signals are kept and marked float');
+const dbl = D.parse('BO_ 5 M: 8 E\n SG_ D : 0|64@1+ (1,0) [0|0] "" X\n SG_ F16 : 0|16@1+ (1,0) [0|0] "" X\nSIG_VALTYPE_ 5 D : 2;\nSIG_VALTYPE_ 5 F16 : 1;');
+assert.strictEqual(dbl.signals.length, 0); assert.strictEqual(dbl.skipped.length, 2); ok('doubles and non-32-bit floats are skipped');
 assert.strictEqual(byName.VehSpeed.ext, true); assert.strictEqual(byName.VehSpeed.id, 2566869221 & 0x1FFFFFFF); ok('29-bit IDs recognised (bit 31 flag removed)');
 assert.strictEqual(byName.rpm.dash, 'rpm'); assert.strictEqual(byName.CLT_F.dash, 'coolant'); assert.strictEqual(byName.VehSpeed.dash, 'speed'); assert.strictEqual(byName.BattV.dash, 'vbat'); ok('dash signal guessed from names');
 
@@ -48,4 +51,11 @@ assert.strictEqual(sp.id, '0x' + (2566869221 & 0x1FFFFFFF).toString(16).toUpperC
 assert.strictEqual(D.sanitiseName('Engine Speed (rpm)!!'), 'EngineSpeedrpm'); assert.strictEqual(D.sanitiseName('a'.repeat(30)).length, 15); ok('names fit the dash (letters, digits, underscore, 15 characters)');
 assert.strictEqual(D.parse('BA_ "Baudrate" 500;').bitrate, 500000); assert.strictEqual(D.parse('BA_ "Baudrate" 5;').bitrate, 0); ok('bitrate in kbit/s accepted, nonsense ignored');
 assert.deepStrictEqual(D.parse('').signals, []); assert.deepStrictEqual(D.parse('random text\n\u0000\u0001').signals, []); ok('empty or non-DBC text gives nothing and does not throw');
+// Holley style: float32 in bytes 0-3 (motorola 7|32), extended IDs with the ECU serial in the low 11 bits
+const hol = D.parse(['BO_ 2650820608 RPM: 8 Vector__XXX', 'SG_ RPM : 7|32@0- (1,0) [0.00|20000.00] "RPM" Vector__XXX', 'SG_ Status : 63|8@0+ (1,0) [0|255] "" Vector__XXX',
+  'BO_ 2651312128 CTS: 8 Vector__XXX', 'SG_ CTS : 7|32@0- (1,0) [-40.00|260.00] "\u00b0F" Vector__XXX', 'SIG_VALTYPE_ 2650820608 RPM : 1;', 'SIG_VALTYPE_ 2651312128 CTS : 1;'].join('\n'));
+assert.ok(D.looksHolley(hol)); assert.strictEqual(hol.signals.length, 3); ok('Holley style file recognised');
+const hr = D.toEntry(hol.signals.find((x) => x.name === 'RPM'), 'rpm', { mask: D.HOLLEY_MASK });
+assert.deepStrictEqual([hr.id, hr.mask, hr.float, hr.ext], ['0x1E005000', '0x1FFFF800', true, true]); ok('Holley rpm row: 29-bit ID with mask, float');
+const hc = D.toEntry(hol.signals.find((x) => x.name === 'CTS'), 'coolant', { mask: D.HOLLEY_MASK }); assert.ok(Math.abs(hc.factor - 1 / 1.8) < 1e-6 && Math.abs(hc.offset + 32 / 1.8) < 1e-6); ok('Holley coolant in deg F converted to deg C');
 console.log('\nall ' + n + ' dbc checks passed');

@@ -1,5 +1,6 @@
 #include "can_map.h"
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "can_map_default.h"
@@ -52,6 +53,16 @@ static bool field_fits(uint8_t start, uint8_t len, bool motorola)
   return true;
 }
 
+bool lnd_can_map_match(const lnd_can_map_entry_t *e, uint32_t id, bool ext)
+{
+  if (e->ext != ext)
+  {
+    return false;
+  }
+  const uint32_t m = e->id_mask ? e->id_mask : 0xFFFFFFFFu;
+  return (id & m) == (e->id & m);
+}
+
 float lnd_can_map_extract(const lnd_can_map_entry_t *e, const uint8_t data[8])
 {
   uint64_t raw = 0;
@@ -68,6 +79,18 @@ float lnd_can_map_extract(const lnd_can_map_entry_t *e, const uint8_t data[8])
       raw |= bit << i;  // the first bit is the least significant
     }
     pos = next_bit(pos, e->motorola);
+  }
+
+  if (e->is_float)
+  {
+    const uint32_t bits32 = (uint32_t)raw;
+    float f;
+    memcpy(&f, &bits32, sizeof(f));
+    if (!isfinite(f))
+    {
+      return 0.0f;  // a broken frame must not reach the gauges as NaN
+    }
+    return f * e->factor + e->offset;
   }
 
   float value;
@@ -151,6 +174,35 @@ static bool parse_entry(const cJSON *j, lnd_can_map_entry_t *e)
     return false;
   }
   get_bool(j, "signed", &e->is_signed);
+  get_bool(j, "float", &e->is_float);
+  if (e->is_float && e->len != 32)
+  {
+    ESP_LOGW(TAG, "%s: a float field has to be 32 bits long", e->signal);
+    return false;
+  }
+  const cJSON *mj = cJSON_GetObjectItemCaseSensitive(j, "mask");
+  if (mj != NULL)
+  {
+    uint32_t mask = 0;
+    bool got = false;
+    if (cJSON_IsNumber(mj) && mj->valuedouble > 0)
+    {
+      mask = (uint32_t)mj->valuedouble;
+      got = true;
+    }
+    else if (cJSON_IsString(mj) && mj->valuestring != NULL && mj->valuestring[0] != '\0')
+    {
+      char *end = NULL;
+      mask = (uint32_t)strtoul(mj->valuestring, &end, 0);
+      got = end != NULL && *end == '\0';
+    }
+    if (!got || mask == 0 || mask > (e->ext ? 0x1FFFFFFFu : 0x7FFu))
+    {
+      ESP_LOGW(TAG, "%s: bad \"mask\"", e->signal);
+      return false;
+    }
+    e->id_mask = mask;
+  }
   get_float(j, "factor", &e->factor);
   get_float(j, "offset", &e->offset);
   v = (int)e->timeout_ms;
