@@ -47,10 +47,15 @@ iframe{flex:1;border:0;width:100%;background:#fff}
 <iframe id="view" src="/studio/StreetModStudio.html"></iframe>
 <script>
 const $=id=>document.getElementById(id);
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  $('view').src=b.dataset.src;
-});
+// The highlighted tab follows the page that is really showing (a page may refuse to be left, and the
+// dash's own menu moves between its pages inside the frame).
+function markTab(){
+  let path='';try{path=$('view').contentWindow.location.pathname;}catch(e){return;}
+  const src=path.startsWith('/studio/')?'/studio/StreetModStudio.html':path.startsWith('/ota')?'/ota':'/index.html';
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.src===src));
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{ $('view').src=b.dataset.src; });
+$('view').addEventListener('load',markTab);
 let shown=false;
 async function poll(){
   try{

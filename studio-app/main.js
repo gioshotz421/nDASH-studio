@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const server = require('./server');
@@ -35,6 +35,16 @@ app.whenReady().then(async () => {
   const origin = new URL(srv.url()).origin;
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(origin)) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+  // A page can ask "leave without applying?" (the CAN table, the layout editor). Electron shows nothing for
+  // that and simply stays on the page, so the menus seemed dead. Ask here instead.
+  win.webContents.on('will-prevent-unload', (e) => {
+    const leave = dialog.showMessageBoxSync(win, {
+      type: 'question', buttons: ['Leave this page', 'Stay'], defaultId: 1, cancelId: 1, title: 'Unapplied changes',
+      message: 'You have changes that are not applied to the dash yet.',
+      detail: 'Leave anyway and lose them, or stay on this page and press Apply first?'
+    }) === 0;
+    if (leave) e.preventDefault();   // ignores the page's objection: the page unloads
+  });
   win.loadURL(srv.url());
   win.on('closed', () => { win = null; });
 });
