@@ -165,10 +165,16 @@
           else { const nice = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]; const maj = nice.find((q) => span / q <= 9) || 1000, mi = maj >= 2 ? maj / 2 : maj; ticks = Math.min(80, Math.round(span / mi) + 1); every = mi === maj ? 1 : 2; }
           const tk = hex(i.tick, '#1c1f24'), big = d >= 260;
           w.push(Object.assign({type: 'dial'}, {x: x + Math.round((W - d) / 2), y: y + Math.round((H - d) / 2), w: d}, common, {
-            angle: 270, rotation: 135, ticks, major_every: every, label_div: div, bezel_color: hex(i.bezel, '#3a3f47'), bezel_w: Math.max(4, Math.round(d * 0.035)),
+            angle: Math.max(10, Math.min(360, Math.round(+i.sw || 270))), rotation: Math.max(-360, Math.min(360, Math.round(i.a0 === undefined ? 135 : +i.a0))), ticks, major_every: every, label_div: div, bezel_color: hex(i.bezel, '#3a3f47'), bezel_w: Math.max(4, Math.round(d * 0.035)),
             tick_color: tk, minor_color: tk, label_color: tk, label_font: big ? 'barlowd_36' : 'barlowd_30', bg_color: hex(i.fill, '#efece3'),
             needle_color: hex(i.color, '#e8590c'), needle_width: Math.min(30, Math.max(3, Math.round(d * 0.018))), show_hub: true, hub_d: Math.max(10, Math.round(d * 0.07)),
-            center_value: false, center_text: String(i.label || '').slice(0, 15), ct_font: txf(d * 0.07), ct_color: tk, ct_dy: Math.round(d * 0.18), zone_w: Math.max(4, Math.round(d * 0.03))}));
+            show_labels: i.scale !== false, major_len: i.scale === false ? 0 : undefined, minor_len: i.scale === false ? 0 : undefined,
+            center_value: false, center_text: i.scale === false ? '' : String(i.label || '').slice(0, 15), ct_font: txf(d * 0.07), ct_color: tk, ct_dy: Math.round(d * 0.18), zone_w: Math.max(4, Math.round(d * 0.03))}));
+          if (i.face) {
+            const p = pics[i.id];
+            if (!p || !p.file) warn.push(`${name}: a gauge face picture was left out (pictures go to the dash with Send to dash)`);
+            else { usedPics.push({id: i.id, file: p.file, w: d, h: d}); w[w.length - 1].bg_image = p.file; }
+          }
         } else if (i.type === 'sweep') {
           const st = i.style || 'curve', mark = c.s === 'rpm', rtl = i.dir === 'rtl';
           const span = (+i.max - +i.min) || 1, bg = hex(sc.bg, '#000000');

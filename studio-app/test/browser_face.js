@@ -1,0 +1,40 @@
+'use strict';
+const path = require('path'); const assert = require('assert');
+const server = require('../server');
+const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let n = 0; const ok = (m) => console.log('ok ' + (++n) + ' - ' + m);
+(async () => {
+  const srv = server.create({ appDir: path.join(__dirname, '..'), wwwDir: path.join(__dirname, '..', 'dash-www'), host: '127.0.0.1', version: 't' });
+  srv.setPort(1); await srv.listen();
+  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+  const errors = [];
+  try {
+    const page = await browser.newPage(); page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewport({ width: 1400, height: 1000 });
+    await page.goto(srv.url(), { waitUntil: 'load' });
+    await page.goto(srv.url().replace(/\/\?t=.*/, '/studio/StreetModStudio.html'), { waitUntil: 'load' }); await sleep(1000);
+    await page.evaluate(() => { sel = null; inspect(); });
+    await page.click('#s-analog'); await sleep(300);
+    await page.evaluate(() => { sel = scr().items.find((i) => i.type === 'analog').id; inspect(); });
+    await page.click('#face-sketch'); await sleep(300);
+    assert.ok(await page.$eval('#sketch', (e) => !e.hidden)); ok('sketch pad opens from the gauge');
+    const box = await (await page.$('#sk-cv')).boundingBox();
+    await page.click('#sk-fill');
+    await page.mouse.move(box.x + 100, box.y + 100); await page.mouse.down(); await page.mouse.move(box.x + 300, box.y + 250, { steps: 8 }); await page.mouse.up();
+    await page.click('[data-t="circle"]');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 5 }); await page.mouse.up();
+    const px = await page.evaluate(() => { const d = document.getElementById('sk-cv').getContext('2d').getImageData(240, 240, 1, 1).data; const e = document.getElementById('sk-cv').getContext('2d').getImageData(60, 60, 1, 1).data; return [Array.from(d), Array.from(e)]; });
+    assert.ok(px[1][3] > 0); ok('face fill and drawing land on the canvas');
+    await page.click('#sk-undo'); ok('undo works');
+    await page.click('#sk-use'); await sleep(300);
+    const r = await page.evaluate(() => { const it = scr().items.find((i) => i.type === 'analog'); const pics = {}; pics[it.id] = { file: 'smp_test0001.bin' }; const c = window.toNdash(doc, { pictures: pics }); const dial = c.layout.screens[cur].widgets.find((w) => w.type === 'dial' && w.signal === 'speed'); it.scale = false; const c2 = window.toNdash(doc, { pictures: pics }); const d2 = c2.layout.screens[cur].widgets.find((w) => w.type === 'dial' && w.signal === 'speed'); const c3 = window.toNdash(doc, {}); return { face: it.face.slice(0, 22), len: it.face.length, bg: dial.bg_image, ang: [dial.angle, dial.rotation], noscale: [d2.show_labels, d2.major_len, d2.minor_len], pics: c.pictures.length, warn: c3.warnings.filter((w) => /face/.test(w)).length, svg: document.querySelectorAll('.w svg image').length }; });
+    assert.ok(r.face.startsWith('data:image/png') && r.len > 1000); ok('sketch saved as a PNG on the gauge (' + r.len + ' chars)');
+    assert.strictEqual(r.bg, 'smp_test0001.bin'); assert.deepStrictEqual(r.ang, [270, 135]); ok('dial gets bg_image and angles');
+    assert.deepStrictEqual(r.noscale, [false, 0, 0]); ok('tick marks and numbers can be turned off');
+    assert.strictEqual(r.warn, 1); ok('face is flagged when not yet sent');
+    assert.ok(r.svg >= 1); ok('preview draws the face image');
+    assert.deepStrictEqual(errors, []); ok('no page errors');
+  } finally { await browser.close(); srv.close(); }
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -102,6 +102,46 @@ function create(opts) {
         return send(res, 200, { ok: true });
       }
     }
+    // Named designs ("My designs"): one JSON file each in <dataDir>/designs.
+    if (p === '/app/designs' || p.startsWith('/app/designs/')) {
+      if (!opts.dataDir) return send(res, 404, 'No storage folder');
+      const dir = path.join(opts.dataDir, 'designs');
+      if (p === '/app/designs' && req.method === 'GET') {
+        const out = [];
+        try {
+          for (const f of fs.readdirSync(dir)) {
+            if (!/^[a-z0-9]{6,32}\.json$/.test(f)) continue;
+            try {
+              const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+              out.push({ id: f.slice(0, -5), name: String(j.name || 'Untitled'), updated: +j.updated || 0, screens: j.doc && j.doc.screens ? j.doc.screens.length : 0 });
+            } catch (e) { /* a broken file is skipped */ }
+          }
+        } catch (e) { /* no folder yet */ }
+        out.sort((x, y) => y.updated - x.updated);
+        return send(res, 200, out);
+      }
+      const m = /^\/app\/designs\/([a-z0-9]{6,32})$/.exec(p);
+      if (!m) return send(res, 400, 'Bad design id');
+      const file = path.join(dir, m[1] + '.json');
+      if (req.method === 'GET') {
+        if (!fs.existsSync(file)) return send(res, 404, 'No such design');
+        return send(res, 200, fs.readFileSync(file, 'utf8'), 'application/json');
+      }
+      if (req.method === 'PUT' || req.method === 'POST') {
+        const body = await readBody(req, 60e6);
+        let j; try { j = JSON.parse(body.toString()); } catch (e) { return send(res, 400, 'Not JSON'); }
+        if (!j || typeof j.name !== 'string' || !j.doc || !Array.isArray(j.doc.screens)) return send(res, 400, 'Not a design');
+        j.name = j.name.slice(0, 60); j.updated = Date.now();
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(file + '.tmp', JSON.stringify(j));
+        fs.renameSync(file + '.tmp', file);
+        return send(res, 200, { ok: true, id: m[1], updated: j.updated });
+      }
+      if (req.method === 'DELETE') {
+        try { fs.unlinkSync(file); } catch (e) { /* already gone */ }
+        return send(res, 200, { ok: true });
+      }
+    }
     if (p === '/app/dash' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req, 2000)).toString() || '{}');
       const host = String(b.host || '').trim();

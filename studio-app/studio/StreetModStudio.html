@@ -69,6 +69,8 @@ aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;pad
 .hint{color:var(--muted);font-size:13px}
 #msg{min-height:1.4em;color:var(--muted);font-size:13px;max-width:100%;overflow-wrap:anywhere}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50}.modal[hidden]{display:none}
+.sk-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.sk-tools .on{outline:2px solid #3f7dff}#sk-wrap{position:relative;width:min(440px,90vw);aspect-ratio:1;margin:8px auto;background:#808080 repeating-conic-gradient(#999 0 25%,#777 0 50%) 0 0/20px 20px;border-radius:50%;touch-action:none}#sk-cv,#sk-guide{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}#sk-guide{pointer-events:none}
+.dlist{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}.dlist li{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px}.dlist li.cur{border-color:var(--accent,#3f7dff)}.dlist .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dlist small{color:var(--muted,#8d99a8)}
 .modal .box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(560px,92vw);max-height:80vh;overflow:auto}
 #sendlog{list-style:none;padding:0;margin:10px 0;display:flex;flex-direction:column;gap:6px}#sendlog li{padding-left:22px;position:relative;color:var(--muted);overflow-wrap:anywhere}#sendlog li:before{content:'\2026';position:absolute;left:0}
 #sendlog li.ok{color:var(--fg)}#sendlog li.ok:before{content:'\2713';color:#2fd45f}#sendlog li.bad{color:var(--danger)}#sendlog li.bad:before{content:'\2715'}#sendlog li.warn:before{content:'!';color:#ffb000}
@@ -82,12 +84,24 @@ aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;pad
   <span class="grow"></span>
   <div class="row">
     <button id="undo">Undo</button><button id="redo">Redo</button>
-    <button id="import">Import</button><button id="export">Export</button><button id="exportdash">Save for dash</button><button id="senddash" class="primary" hidden>Send to dash</button>
+    <button id="mydesigns">My designs</button><button id="import">Import</button><button id="export">Export</button><button id="exportdash">Save for dash</button><button id="senddash" class="primary" hidden>Send to dash</button>
     <button id="drive" class="primary">Full-screen preview</button>
   </div>
 </header>
 <div id="msg" role="status"></div>
 <div id="send" class="modal" hidden><div class="box"><h2 style="margin-top:0">Sending to the dash</h2><ul id="sendlog"></ul><div class="row"><button id="sendclose" hidden>Close</button></div></div></div>
+<div id="sketch" class="modal" hidden><div class="box" style="width:min(640px,96vw)">
+<h2 style="margin-top:0">Sketch a gauge face</h2>
+<p class="hint">Draw the face with 12 o'clock at the top. The needle turns around the center of the circle. The gauge is round, so only the part inside the circle is used.</p>
+<div class="sk-tools"><button data-t="pen" class="on">Pen</button><button data-t="line">Line</button><button data-t="circle">Circle</button><button data-t="rect">Box</button><button data-t="erase">Eraser</button>
+<label>Color <input id="sk-color" type="color" value="#1c1f24"></label><label>Size <input id="sk-size" type="range" min="1" max="40" value="6"></label></div>
+<div class="sk-tools"><label>Face color <input id="sk-bg" type="color" value="#efece3"></label><button id="sk-fill">Fill face</button><button id="sk-import">Import image…</button><input id="sk-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><button id="sk-undo">Undo</button><button id="sk-clear">Clear</button></div>
+<div id="sk-wrap"><canvas id="sk-cv" width="480" height="480"></canvas><svg id="sk-guide" viewBox="0 0 480 480"><circle cx="240" cy="240" r="238" fill="none" stroke="#3f7dff" stroke-width="2" stroke-dasharray="8 6"/><circle cx="240" cy="240" r="5" fill="#3f7dff"/></svg></div>
+<div class="row"><button id="sk-use" class="primary">Use as gauge face</button><button id="sk-cancel">Cancel</button></div></div></div>
+<div id="designs" class="modal" hidden><div class="box"><h2 style="margin-top:0">My designs</h2>
+<p class="hint">Designs are kept inside StreetModStudio. Save the one you are working on, and open it again any time.</p>
+<div class="row"><input id="dname" placeholder="Design name" maxlength="60" style="flex:1"><button id="dsave" class="primary">Save to Studio</button></div>
+<p id="dcur" class="hint"></p><ul id="dlist" class="dlist"></ul><div class="row"><button id="dclose">Close</button></div></div></div>
 <div id="unlock" class="modal" hidden><div class="box"><h2 style="margin-top:0">Dash settings password</h2><p class="hint">This dash is locked. Enter its settings password to send faces.</p><label class="f">Password<input id="unlockpass" type="password" autocomplete="off"></label><p id="unlockerr" class="hint" style="color:var(--danger)" hidden>That password was not accepted.</p><div class="row"><button id="unlockok" class="primary">Unlock</button><button id="unlockno">Cancel</button></div></div></div>
 <div id="iobox" hidden style="margin-bottom:12px">
   <textarea id="io" aria-label="Layout file contents"></textarea>
@@ -165,7 +179,7 @@ let uid=1;
 function make(type,ch,x,y,w,h,extra){
  const c=CH[ch]||{};
  return Object.assign({id:'w'+(uid++),type,ch,x,y,w:w||TYPES[type][1],h:h||TYPES[type][2],label:type=='text'?'TEXT':c.n,min:c.min,max:c.max,dec:c.d,
-  color:type=='analog'?'#e8590c':'#ffffff',fill:type=='analog'?'#efece3':'#0d1014',tick:'#1c1f24',bezel:type=='analog'?'#3a3f47':'#2b323b',style:'curve',fm:'solid',dir:'ltr',g1:GRAD0[0],g2:GRAD0[1],g3:GRAD0[2],g4:GRAD0[3],g5:GRAD0[4],g6:GRAD0[5],look:'dots',pal:'classic',p1:'#2fd45f',p2:'#ffc400',p3:'#ff3b30',p4:'#3f7dff',count:12,wl:null,cl:null,wh:null,ch_:null,gate:'',gv:0,start:4000,shift:5900},
+  color:type=='analog'?'#e8590c':'#ffffff',fill:type=='analog'?'#efece3':'#0d1014',a0:135,sw:270,scale:true,face:'',tick:'#1c1f24',bezel:type=='analog'?'#3a3f47':'#2b323b',style:'curve',fm:'solid',dir:'ltr',g1:GRAD0[0],g2:GRAD0[1],g3:GRAD0[2],g4:GRAD0[3],g5:GRAD0[4],g6:GRAD0[5],look:'dots',pal:'classic',p1:'#2fd45f',p2:'#ffc400',p3:'#ff3b30',p4:'#3f7dff',count:12,wl:null,cl:null,wh:null,ch_:null,gate:'',gv:0,start:4000,shift:5900},
   c.a?{wl:c.a.wl??null,cl:c.a.cl??null,wh:c.a.wh??null,ch_:c.a.ch??null,gate:c.a.gate||'',gv:c.a.gv||0}:{},
   ch=='rpm'?{wh:5700,ch_:6100}:{},extra||{});
 }
@@ -191,8 +205,9 @@ let doc=defaults(), cur=0, sel=null, hist=[], fut=[];
 function valid(d){return d&&Array.isArray(d.screens)&&d.screens.length&&d.screens.every(s=>s&&Array.isArray(s.items)&&s.items.every(i=>i&&TYPES[i.type]&&(i.type=='text'||i.type=='picture'||CH[i.ch])&&['x','y','w','h'].every(k=>Number.isFinite(i[k]))));}
 function cleanGear(g){const n=(v,f)=>Number.isFinite(+v)&&+v>0?+v:f;return {ratios:GEAR0.ratios.map((x,k)=>n(g?.ratios?.[k],x)),axle:n(g?.axle,GEAR0.axle),tire:n(g?.tire,GEAR0.tire)};}
 function cleanOdo(o){const m=+o?.miles,r=+o?.rev;return {miles:Number.isFinite(m)&&m>=0&&m<1e7?Math.round(m*10)/10:0,rev:Number.isFinite(r)&&r>0?Math.min(Math.floor(r),1e6):0};}
-function clean(d){uid=1;return {format:'ms3-dash-layout',version:1,gear:cleanGear(d.gear),odo:cleanOdo(d.odo),screens:d.screens.map(s=>({name:String(s.name||'Screen'),bg:/^#[0-9a-f]{6}$/i.test(s.bg)?s.bg:'#000000',
- items:s.items.map(i=>Object.assign(make(i.type,i.ch,i.x,i.y,i.w,i.h),i,{id:'w'+(uid++),...Object.fromEntries(['p1','p2','p3','p4'].map((k,q)=>[k,/^#[0-9a-f]{6}$/i.test(i[k])?i[k]:['#2fd45f','#ffc400','#ff3b30','#3f7dff'][q]])),tick:/^#[0-9a-f]{6}$/i.test(i.tick)?i.tick:'#1c1f24',bezel:/^#[0-9a-f]{6}$/i.test(i.bezel)?i.bezel:'#2b323b',color:/^#[0-9a-f]{6}$/i.test(i.color)?i.color:'#ffffff',fill:/^#[0-9a-f]{6}$/i.test(i.fill)?i.fill:'#0d1014'},Object.fromEntries(GRAD0.map((g,k)=>['g'+(k+1),/^#[0-9a-f]{6}$/i.test(i['g'+(k+1)])?i['g'+(k+1)]:g]))))}))};}
+function cleanDesign(g){return g&&/^[a-z0-9]{6,32}$/.test(g.id||'')?{id:g.id,name:String(g.name||'').slice(0,60)}:undefined;}
+function clean(d){uid=1;return {format:'ms3-dash-layout',version:1,gear:cleanGear(d.gear),odo:cleanOdo(d.odo),design:cleanDesign(d.design),screens:d.screens.map(s=>({name:String(s.name||'Screen'),bg:/^#[0-9a-f]{6}$/i.test(s.bg)?s.bg:'#000000',
+ items:s.items.map(i=>Object.assign(make(i.type,i.ch,i.x,i.y,i.w,i.h),i,{id:'w'+(uid++),...Object.fromEntries(['p1','p2','p3','p4'].map((k,q)=>[k,/^#[0-9a-f]{6}$/i.test(i[k])?i[k]:['#2fd45f','#ffc400','#ff3b30','#3f7dff'][q]])),face:typeof i.face=='string'&&i.face.startsWith('data:image/')?i.face:'',a0:Number.isFinite(+i.a0)?Math.max(-360,Math.min(360,+i.a0)):135,sw:Number.isFinite(+i.sw)?Math.max(30,Math.min(360,+i.sw)):270,scale:i.scale!==false,tick:/^#[0-9a-f]{6}$/i.test(i.tick)?i.tick:'#1c1f24',bezel:/^#[0-9a-f]{6}$/i.test(i.bezel)?i.bezel:'#2b323b',color:/^#[0-9a-f]{6}$/i.test(i.color)?i.color:'#ffffff',fill:/^#[0-9a-f]{6}$/i.test(i.fill)?i.fill:'#0d1014'},Object.fromEntries(GRAD0.map((g,k)=>['g'+(k+1),/^#[0-9a-f]{6}$/i.test(i['g'+(k+1)])?i['g'+(k+1)]:g]))))}))};}
 try{const s=JSON.parse((localStorage.getItem('streetmodstudio')||localStorage.getItem('dash')));if(valid(s))doc=clean(s);}catch(e){}
 let diskTimer=0,diskOn=false,diskFail=false;
 async function saveDisk(){diskTimer=0;if(!diskOn)return;try{const r=await fetch('/app/store',{method:'PUT',body:JSON.stringify(doc),keepalive:true});diskFail=!r.ok;}catch(e){diskFail=true;}}
@@ -348,14 +363,16 @@ function draw(i){
    +`<rect x="${w*.25}" y="${top}" width="${w*.5}" height="${tr}" rx="4" fill="#1b2027"/><rect x="${w*.25}" y="${top+tr*(1-f)}" width="${w*.5}" height="${tr*f}" rx="4" fill="${c}"/>`
    +txt(w/2,h-12,s,Math.min(32,w*.36),c,'middle',700);
  }else if(i.type=='analog'){
-  const cx=w/2,cy=h/2,R=Math.min(w,h)/2-2,A=135*Math.PI/180,S=270*Math.PI/180,sc=analogScale(i.ch,lo,hi),T=/^#[0-9a-f]{6}$/i.test(i.tick)?i.tick:'#1c1f24',nd=/^#[0-9a-f]{6}$/i.test(i.color)?i.color:'#e8590c';
-  o=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${/^#[0-9a-f]{6}$/i.test(i.bezel)?i.bezel:'#3a3f47'}"/><circle cx="${cx}" cy="${cy}" r="${R*.93}" fill="${/^#[0-9a-f]{6}$/i.test(i.fill)?i.fill:'#efece3'}"/>`;
+  const cx=w/2,cy=h/2,R=Math.min(w,h)/2-2,A=(+i.a0||0)*Math.PI/180,S=(+i.sw||270)*Math.PI/180,sc=analogScale(i.ch,lo,hi),T=/^#[0-9a-f]{6}$/i.test(i.tick)?i.tick:'#1c1f24',nd=/^#[0-9a-f]{6}$/i.test(i.color)?i.color:'#e8590c';
+  const bzc=/^#[0-9a-f]{6}$/i.test(i.bezel)?i.bezel:'#3a3f47',fc=/^#[0-9a-f]{6}$/i.test(i.fill)?i.fill:'#efece3',bz=Math.max(4,Math.round(2*R*.035)),cid='fc'+String(i.id).replace(/\W/g,'');
+  o=i.face?`<defs><clipPath id="${cid}"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath></defs><circle cx="${cx}" cy="${cy}" r="${R}" fill="${fc}"/><image href="${esc(i.face)}" x="${cx-R}" y="${cy-R}" width="${2*R}" height="${2*R}" clip-path="url(#${cid})"/><circle cx="${cx}" cy="${cy}" r="${R-bz/2}" fill="none" stroke="${bzc}" stroke-width="${bz}"/>`
+   :`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${bzc}"/><circle cx="${cx}" cy="${cy}" r="${R*.93}" fill="${fc}"/>`;
   const pos=(p,r)=>[cx+r*Math.cos(A+S*p),cy+r*Math.sin(A+S*p)];
   if(i.ch_!==null&&i.ch_!==undefined){const z=Math.max(0,Math.min(.999,(i.ch_-lo)/((hi-lo)||1)));const [x1,y1]=pos(z,R*.86),[x2,y2]=pos(1,R*.86);o+=`<path d="M${x1} ${y1}A${R*.86} ${R*.86} 0 ${S*(1-z)>Math.PI?1:0} 1 ${x2} ${y2}" fill="none" stroke="#d62828" stroke-width="${R*.045}"/>`;}
-  for(let k=0;k<sc.ticks;k++){const p=sc.ticks>1?k/(sc.ticks-1):0,maj=k%sc.every==0,[x1,y1]=pos(p,R*.8),[x2,y2]=pos(p,R*(maj?.68:.74));o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${T}" stroke-width="${maj?R*.025:R*.012}"/>`;
+  if(i.scale!==false)for(let k=0;k<sc.ticks;k++){const p=sc.ticks>1?k/(sc.ticks-1):0,maj=k%sc.every==0,[x1,y1]=pos(p,R*.8),[x2,y2]=pos(p,R*(maj?.68:.74));o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${T}" stroke-width="${maj?R*.025:R*.012}"/>`;
    if(maj){const [lx,ly]=pos(p,R*.55),v=((+lo)+((+hi)-(+lo))*p)/sc.div;o+=txt(lx,ly+R*.045,(Math.abs(v-Math.round(v))<.05?Math.round(v):v.toFixed(1)),R*.13,T,'middle',700);}}
   const fr=Math.max(0,Math.min(1,((+v)-lo)/((hi-lo)||1))),[nx,ny]=pos(fr,R*.74),[bx,by]=pos(fr+.5,R*.14);
-  o+=txt(cx,cy+R*.42,cap,R*.1,T,'middle',600)+`<line x1="${bx}" y1="${by}" x2="${nx}" y2="${ny}" stroke="${nd}" stroke-width="${R*.04}" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="${R*.08}" fill="${T}"/>`;
+  o+=(i.scale!==false?txt(cx,cy+R*.42,cap,R*.1,T,'middle',600):'')+`<line x1="${bx}" y1="${by}" x2="${nx}" y2="${ny}" stroke="${nd}" stroke-width="${R*.04}" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="${R*.08}" fill="${T}"/>`;
  }else{
   const cx=w/2,cy=h*.53,R=Math.min(w,h)*.43,sw=R*.15,A=135*Math.PI/180,S=270*Math.PI/180;
   const path=(p,q)=>{const x1=cx+R*Math.cos(A+S*p),y1=cy+R*Math.sin(A+S*p),x2=cx+R*Math.cos(A+S*q),y2=cy+R*Math.sin(A+S*q);return `M${x1} ${y1}A${R} ${R} 0 ${S*(q-p)>Math.PI?1:0} 1 ${x2} ${y2}`;};
@@ -448,7 +465,7 @@ for(const [n,f] of Object.entries(TEMPLATES)){const b=document.createElement('bu
 function inspect(){
  const P=$('insp'),i=item();
  if(!i){P.innerHTML=`<h2>Screen</h2>
-  <button id="s-analog">Add analog speedo, tach, trip and odometer</button>
+  <button id="s-analog">New screen: analog speedo, tach, trip, odometer</button>
   <label class="f">Name<input id="s-name" value="${esc(scr().name)}"></label>
   <label class="f">Background<input id="s-bg" type="color" value="${esc(scr().bg)}"></label>
   <div class="row"><button id="s-dup">Duplicate screen</button><button id="s-del" class="danger" ${doc.screens.length<2?'disabled':''}>Delete screen</button></div>
@@ -464,7 +481,7 @@ function inspect(){
   <p class="hint">Your work saves in this browser. Use Export to keep a copy. Undo reverses a delete or reset.</p>`;
   P.querySelectorAll('[data-g]').forEach(el=>el.onchange=()=>{snap();const g=JSON.parse(JSON.stringify(doc.gear)),k=el.dataset.g;if(k=='axle'||k=='tire')g[k]=el.value;else g.ratios[k]=el.value;doc.gear=cleanGear(g);persist();inspect();});
   $('s-odo').onchange=e=>{snap();doc.odo=cleanOdo({miles:e.target.value,rev:doc.odo.rev+1});persist();inspect();};
-  $('s-analog').onclick=()=>{snap();const it=scr().items;it.push(make('analog','speed',50,60,340,340,{label:'MPH',min:0,max:160,dec:0}),make('analog','rpm',410,60,340,340,{label:'RPM x1000',min:0,max:7000,dec:0,ch_:6100}),make('number','trip',210,412,180,60,{label:'TRIP'}),make('number','odo',410,412,180,60,{label:'ODO'}));sel=it[it.length-1].id;refresh();};
+  $('s-analog').onclick=()=>{snap();if(doc.screens.length>=8){say('The dash holds up to 8 screens.');return;}const ns={name:'Analog',bg:'#000000',items:[]};doc.screens.push(ns);cur=doc.screens.length-1;const it=ns.items;it.push(make('analog','speed',50,60,340,340,{label:'MPH',min:0,max:160,dec:0}),make('analog','rpm',410,60,340,340,{label:'RPM x1000',min:0,max:7000,dec:0,ch_:6100}),make('number','trip',210,412,180,60,{label:'TRIP'}),make('number','odo',410,412,180,60,{label:'ODO'}));sel=it[it.length-1].id;refresh();};
   $('s-name').onchange=e=>{snap();scr().name=e.target.value||'Screen';tabs();persist();};
   $('s-bg').onchange=e=>{snap();scr().bg=e.target.value;stage.style.background=scr().bg;persist();};
   $('s-dup').onclick=()=>{snap();const c=JSON.parse(JSON.stringify(scr()));c.name+=' copy';c.items.forEach(x=>x.id='w'+(uid++));doc.screens.push(c);cur=doc.screens.length-1;refresh();};
@@ -479,7 +496,10 @@ function inspect(){
  if(i.type=='sweep')h+=`<label class="f">Sweep style<select data-k="style">${Object.entries(SWEEPS).map(([k,n])=>`<option value="${k}" ${k==(i.style||'curve')?'selected':''}>${n}</option>`).join('')}</select></label>`;
  if(i.type=='sweep')h+=sel2('fm','Fill',FILLS,'solid')+sel2('dir','Sweep direction',i.style=='split'?{ltr:'Edges to center',rtl:'Center to edges'}:{ltr:'Left to right',rtl:'Right to left'},'ltr')+(i.fm=='grad'?`<div class="f2">${GRAD0.map((g,k)=>`<label class="f">Color ${k+1}<input data-k="g${k+1}" type="color" value="${esc(i['g'+(k+1)]||g)}"></label>`).join('')}</div>`:'');
  if(i.type=='shift')h+=sel2('look','Light style',LOOKS,'dots')+sel2('pal','Colors',PALS,'classic')+`<div class="f2" id="shiftcols">${[['p1','Low'],['p2','Middle'],['p3','High'],['p4','Flash']].map(([k,l])=>`<label class="f">${l}<input data-k="${k}" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(i[k])?i[k]:'#ffffff')}"></label>`).join('')}</div><p class="hint">Pick any color. The lights go Low, Middle, High as the rpm rises, then all flash in the Flash color.</p>`+num('count','Number of lights (4–24)')+`<div class="f2">${num('start','First light (rpm)')}${num('shift','Flash at (rpm)')}</div>`;
- else if(i.type=='analog')h+=`<label class="f">Label<input data-k="label" value="${esc(i.label)}"></label><div class="f2">${[['color','Needle'],['fill','Face'],['tick','Marks and numbers'],['bezel','Rim']].map(([k,l])=>`<label class="f">${l}<input data-k="${k}" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(i[k])?i[k]:'#ffffff')}"></label>`).join('')}</div><p class="hint">Set the face and marks to any colors you like. Use Red above below to mark a red zone on the scale.</p>`
+ else if(i.type=='analog')h+=`<label class="f">Label<input data-k="label" value="${esc(i.label)}"></label><div class="f2">${[['color','Needle'],['fill','Face'],['tick','Marks and numbers'],['bezel','Rim']].map(([k,l])=>`<label class="f">${l}<input data-k="${k}" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(i[k])?i[k]:'#ffffff')}"></label>`).join('')}</div><h2>Face picture</h2><div class="row"><button id="face-sketch">${i.face?'Edit sketch':'Sketch a face'}</button><button id="face-import">Import image</button>${i.face?'<button id="face-del" class="danger">Remove</button>':''}</div><input id="face-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+  <div class="f2"><label class="f">Needle starts at (deg)<input data-k="a0" type="number" value="${esc(i.a0)}"></label><label class="f">Sweep (deg)<input data-k="sw" type="number" value="${esc(i.sw)}"></label></div>
+  <label class="f" style="display:flex;flex-direction:row;align-items:center;gap:8px"><input data-k="scale" style="width:auto" type="checkbox" ${i.scale!==false?'checked':''}>Draw tick marks and numbers</label>
+  <p class="hint">135 and 270 is the usual three-quarter dial (0 is 3 o'clock, angles go clockwise). Turn the marks off if your face has its own numbers. The picture is stretched to the round gauge, so keep the gauge square. Use "Red above" to mark a red zone.</p>`
  else if(i.type!='lamp'&&i.type!='picture')h+=`<label class="f">Label<input data-k="label" value="${esc(i.label)}"></label><label class="f">Color<input data-k="color" type="color" value="${esc(i.color)}"></label>`+(['number','bar','vbar'].includes(i.type)?`<label class="f">Box color<input data-k="fill" type="color" value="${esc(i.fill||'#0d1014')}"></label>`:'');
  if(!['text','shift','lamp','picture'].includes(i.type)){
   h+=`<div class="f2">${num('min','Scale min')}${num('max','Scale max')}</div>${num('dec','Decimal places')}
@@ -493,12 +513,19 @@ function inspect(){
  if(i.type=='picture')$('pic-file').onchange=async e=>{const f=e.target.files[0];if(f)await choosePicture(i,f);};
  P.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{
   snap();const k=el.dataset.k;let v=el.value;
+  if(el.type=='checkbox')v=el.checked;
   if(el.type=='number'){if(['wh','ch_','wl','cl'].includes(k)&&v==='')v=null;else{v=parseFloat(v);if(!Number.isFinite(v))v=i[k]||0;}}
   if(k=='w')v=Math.max(40,v);if(k=='h')v=Math.max(30,v);
   if(k=='pal'&&v!='custom'&&PALS[v])for(let q=1;q<=4;q++)i['p'+q]=PALS[v][q];
-  if(k=='ch'){const n=make(i.type,v,i.x,i.y,i.w,i.h);uid--;Object.assign(i,n,{id:i.id,color:i.color,fill:i.fill,style:i.style});}else i[k]=v;
+  if(k=='ch'){const n=make(i.type,v,i.x,i.y,i.w,i.h);uid--;Object.assign(i,n,{id:i.id,color:i.color,fill:i.fill,style:i.style,face:i.face,a0:i.a0,sw:i.sw,scale:i.scale,tick:i.tick,bezel:i.bezel});}else i[k]=v;
   if(k=='style'&&v=='ring'){if(i.w>i.h){i.w=i.h=Math.min(380,Math.max(i.h,300));i.x=Math.min(i.x,800-i.w);i.y=Math.min(i.y,480-i.h);}}if(k=='font')loadFace(v).then(()=>{build();});build();persist();if(/^p[1-4]$/.test(k)){i.pal='custom';const ps=P.querySelector('[data-k=pal]');if(ps)ps.value='custom';}if(['ch','style','fm','pal'].includes(k))inspect();});
  P.querySelectorAll('input[data-k^=p][type=color]').forEach(el=>el.oninput=()=>{if(!/^p[1-4]$/.test(el.dataset.k))return;i[el.dataset.k]=el.value;i.pal='custom';build();});
+ if(i.type=='analog'){
+  $('face-sketch').onclick=()=>openSketch(i);
+  $('face-import').onclick=()=>$('face-file').click();
+  $('face-file').onchange=async e=>{const f=e.target.files[0];if(f)openSketch(i,await fileToImage(f));};
+  if($('face-del'))$('face-del').onclick=()=>{snap();i.face='';refresh();};
+ }
  $('i-dup').onclick=()=>{snap();const c={...i,id:'w'+(uid++),x:Math.min(800-i.w,i.x+20),y:Math.min(480-i.h,i.y+20)};scr().items.push(c);sel=c.id;refresh();};
  $('i-front').onclick=()=>{snap();const a=scr().items;a.push(a.splice(a.indexOf(i),1)[0]);refresh();};
  $('i-del').onclick=()=>{snap();scr().items.splice(scr().items.indexOf(i),1);sel=null;refresh();};
@@ -545,6 +572,7 @@ async function appProbe(){
  const hint=document.querySelector('header .hint');if(hint)hint.textContent='Saved automatically on this computer. Send to dash when ready.';
  await Promise.all(usedFonts().map(loadFace));
  tabs();build();inspect();
+ await syncSaved();designBar();
 }
 
 // A picture file -> a data address small enough to keep in the layout (the dash screen is 800 x 480).
@@ -636,8 +664,9 @@ async function sendToDash(){
   }
   const pictures={},files={};
   for(const sc of doc.screens)for(const i of sc.items){
-   if(i.type!='picture'||!i.src)continue;
-   const bin=await pictureBin(i.src,Math.round(i.w),Math.round(i.h)),file='smp_'+hash8(bin)+'.bin';
+   const isFace=i.type=='analog'&&i.face;
+   if(!isFace&&(i.type!='picture'||!i.src))continue;
+   const bin=isFace?await pictureBin(i.face,Math.round(Math.min(i.w,i.h)),Math.round(Math.min(i.w,i.h))):await pictureBin(i.src,Math.round(i.w),Math.round(i.h)),file='smp_'+hash8(bin)+'.bin';
    pictures[i.id]={file};files[file]=bin;
   }
   const plan=window.toNdash(doc,{custom,pictures}),resolved={};
@@ -673,6 +702,110 @@ async function sendToDash(){
 $('senddash').onclick=sendToDash;
 $('sendclose').onclick=()=>{$('send').hidden=true;};
 
+// ---- Sketch pad: draws a gauge face (480 x 480 PNG) that goes behind the needle
+const SK={cv:null,cx:null,tool:'pen',undo:[],item:null,base:null,start:null};
+function fileToImage(f){return new Promise((res,rej)=>{if(f.size>12e6){rej(new Error('That image is over 12 MB.'));return;}const r=new FileReader();r.onload=()=>readImage(r.result).then(res,rej);r.onerror=()=>rej(new Error('read'));r.readAsDataURL(f);}).catch(e=>{say(e.message==='read'?'Could not read that image.':e.message);return null;});}
+function skPush(){SK.undo.push(SK.cx.getImageData(0,0,480,480));if(SK.undo.length>25)SK.undo.shift();}
+function skCover(img){ // fills the pad with the image, cropped to a square from the middle
+ const k=Math.max(480/img.naturalWidth,480/img.naturalHeight),w=img.naturalWidth*k,h=img.naturalHeight*k;
+ SK.cx.save();SK.cx.globalCompositeOperation='source-over';SK.cx.imageSmoothingQuality='high';SK.cx.drawImage(img,(480-w)/2,(480-h)/2,w,h);SK.cx.restore();}
+function openSketch(item,img){
+ SK.item=item;SK.cv=$('sk-cv');SK.cx=SK.cv.getContext('2d',{willReadFrequently:true});SK.undo=[];
+ SK.cx.clearRect(0,0,480,480);$('sk-bg').value=/^#[0-9a-f]{6}$/i.test(item.fill)?item.fill:'#efece3';
+ const draw=im=>{skCover(im);$('sketch').hidden=false;};
+ if(img){draw(img);}
+ else if(item.face){readImage(item.face).then(draw);}
+ else{$('sketch').hidden=false;}
+}
+(function(){
+ let down=false,last=null;
+ const pos=e=>{const r=$('sk-cv').getBoundingClientRect();return {x:(e.clientX-r.left)*480/r.width,y:(e.clientY-r.top)*480/r.height};};
+ const style=()=>{const c=SK.cx;c.lineCap='round';c.lineJoin='round';c.lineWidth=+$('sk-size').value;c.strokeStyle=c.fillStyle=$('sk-color').value;c.globalCompositeOperation=SK.tool=='erase'?'destination-out':'source-over';};
+ const shape=(a,b)=>{const c=SK.cx;c.beginPath();
+  if(SK.tool=='line'){c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);}
+  else if(SK.tool=='circle'){c.arc(a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),0,7);}
+  else c.rect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));c.stroke();};
+ const cv=$('sk-cv');
+ cv.onpointerdown=e=>{if(!SK.cx)return;cv.setPointerCapture(e.pointerId);down=true;skPush();last=SK.start=pos(e);style();
+  if(SK.tool=='pen'||SK.tool=='erase'){SK.cx.beginPath();SK.cx.moveTo(last.x,last.y);SK.cx.lineTo(last.x+.01,last.y);SK.cx.stroke();}
+  else SK.base=SK.cx.getImageData(0,0,480,480);};
+ cv.onpointermove=e=>{if(!down)return;const p=pos(e);style();
+  if(SK.tool=='pen'||SK.tool=='erase'){SK.cx.beginPath();SK.cx.moveTo(last.x,last.y);SK.cx.lineTo(p.x,p.y);SK.cx.stroke();last=p;}
+  else{SK.cx.putImageData(SK.base,0,0);shape(SK.start,p);}};
+ cv.onpointerup=cv.onpointercancel=()=>{down=false;SK.cx&&(SK.cx.globalCompositeOperation='source-over');};
+ document.querySelectorAll('.sk-tools [data-t]').forEach(b=>b.onclick=()=>{SK.tool=b.dataset.t;document.querySelectorAll('.sk-tools [data-t]').forEach(x=>x.classList.toggle('on',x==b));});
+ $('sk-undo').onclick=()=>{const u=SK.undo.pop();if(u)SK.cx.putImageData(u,0,0);};
+ $('sk-clear').onclick=()=>{skPush();SK.cx.clearRect(0,0,480,480);};
+ $('sk-fill').onclick=()=>{skPush();SK.cx.save();SK.cx.globalCompositeOperation='destination-over';SK.cx.fillStyle=$('sk-bg').value;SK.cx.fillRect(0,0,480,480);SK.cx.restore();};
+ $('sk-import').onclick=()=>$('sk-file').click();
+ $('sk-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const im=await fileToImage(f);if(im){skPush();skCover(im);}};
+ $('sk-cancel').onclick=()=>{$('sketch').hidden=true;};
+ $('sk-use').onclick=()=>{ // the transparent parts show the face color of the gauge
+  const out=document.createElement('canvas');out.width=out.height=480;const x=out.getContext('2d');x.drawImage(SK.cv,0,0);
+  snap();SK.item.face=out.toDataURL('image/png');
+  $('sketch').hidden=true;refresh();say('Face added. Adjust the angles or turn the tick marks off if your sketch has its own numbers.');};
+})();
+// ---- My designs: named copies of the whole document, kept on disk by the app (or in browser storage outside the app)
+const DS={
+ async list(){if(APP.on&&diskOn){const r=await fetch('/app/designs',{cache:'no-store'});if(!r.ok)throw new Error('list');return r.json();}
+  let m={};try{m=JSON.parse(localStorage.getItem('streetmodstudio.designs')||'{}');}catch(e){}
+  return Object.entries(m).map(([id,j])=>({id,name:j.name,updated:j.updated,screens:(j.doc.screens||[]).length})).sort((a,b)=>b.updated-a.updated);},
+ async get(id){if(APP.on&&diskOn){const r=await fetch('/app/designs/'+id,{cache:'no-store'});if(!r.ok)throw new Error('get');return (await r.json()).doc;}
+  return JSON.parse(localStorage.getItem('streetmodstudio.designs')||'{}')[id].doc;},
+ async put(id,name,d){if(APP.on&&diskOn){const r=await fetch('/app/designs/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,doc:d})});if(!r.ok)throw new Error('put');return;}
+  const m=JSON.parse(localStorage.getItem('streetmodstudio.designs')||'{}');m[id]={name,updated:Date.now(),doc:d};localStorage.setItem('streetmodstudio.designs',JSON.stringify(m));},
+ async del(id){if(APP.on&&diskOn){await fetch('/app/designs/'+id,{method:'DELETE'});return;}
+  const m=JSON.parse(localStorage.getItem('streetmodstudio.designs')||'{}');delete m[id];localStorage.setItem('streetmodstudio.designs',JSON.stringify(m));}
+};
+const newId=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let savedText='';   // the document as last saved to My designs, to tell whether there are unsaved changes
+const strip=d=>{const c=Object.assign({},d);delete c.design;return JSON.stringify(c,(k,v)=>k=='id'?undefined:v);};
+const designDirty=()=>!!(doc.design&&strip(doc)!==savedText);
+async function syncSaved(){savedText='';if(!doc.design)return;try{const d2=await DS.get(doc.design.id);savedText=valid(d2)?strip(d2):'';}catch(e){savedText='';}}
+function designBar(){const el=$('dcur');if(el)el.textContent=doc.design?'Working on "'+doc.design.name+'"'+(designDirty()?' (changes not saved yet)':' (saved)'):'This design has not been saved to My designs yet.';
+ $('mydesigns').textContent=doc.design?'My designs: '+doc.design.name.slice(0,18)+(designDirty()?' *':''):'My designs';}
+async function saveDesign(name,asNew){
+ name=String(name||'').trim().slice(0,60);if(!name){say('Type a name for the design first.');return false;}
+ const id=(!asNew&&doc.design&&doc.design.id)||newId();
+ const copy=JSON.parse(JSON.stringify(doc));copy.design={id,name};
+ try{await DS.put(id,name,copy);}catch(e){say('Could not save the design. '+(e&&e.message||''));return false;}
+ doc.design={id,name};savedText=strip(doc);persist();designBar();say('Saved "'+name+'" to Studio.');return true;
+}
+async function designList(){
+ const ul=$('dlist');let items=[];
+ try{items=await DS.list();}catch(e){ul.innerHTML='<li>Could not read the saved designs.</li>';return;}
+ ul.innerHTML=items.length?'':'<li class="hint">Nothing saved yet. Type a name above and press Save to Studio.</li>';
+ for(const d of items){
+  const li=document.createElement('li');if(doc.design&&doc.design.id==d.id)li.className='cur';
+  li.innerHTML=`<span class="nm">${esc(d.name)} <small>${d.screens} screen${d.screens==1?'':'s'}, ${d.updated?new Date(d.updated).toLocaleDateString():''}</small></span><button data-a="open">Open</button><button data-a="ren">Rename</button><button data-a="dup">Duplicate</button><button data-a="del" class="danger">Delete</button>`;
+  li.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
+   try{
+    if(b.dataset.a=='open'){
+     if(designDirty()&&!confirm('The design you have open has changes that are not saved. Open another one anyway?'))return;
+     const d2=await DS.get(d.id);if(!valid(d2)){say('That design could not be opened.');return;}
+     snap();doc=clean(d2);doc.design={id:d.id,name:d.name};sel=null;cur=0;savedText=strip(doc);
+     await Promise.all(usedFonts().map(loadFace));refresh();$('designs').hidden=true;say('Opened "'+d.name+'".');
+    }else if(b.dataset.a=='ren'){
+     const n=prompt('New name',d.name);if(!n||!n.trim())return;const d2=await DS.get(d.id);d2.design={id:d.id,name:n.trim().slice(0,60)};await DS.put(d.id,n.trim().slice(0,60),d2);
+     if(doc.design&&doc.design.id==d.id){doc.design.name=n.trim().slice(0,60);persist();}
+    }else if(b.dataset.a=='dup'){
+     const d2=await DS.get(d.id),id=newId(),nm=(d.name+' copy').slice(0,60);d2.design={id,name:nm};await DS.put(id,nm,d2);
+    }else if(b.dataset.a=='del'){
+     if(!confirm('Delete "'+d.name+'"? This cannot be undone.'))return;await DS.del(d.id);
+     if(doc.design&&doc.design.id==d.id){delete doc.design;savedText='';persist();}
+    }
+   }catch(e){say('That did not work: '+(e&&e.message||e));}
+   designBar();designList();
+  });
+  ul.append(li);
+ }
+}
+$('mydesigns').onclick=()=>{$('dname').value=doc.design?doc.design.name:'';designBar();$('designs').hidden=false;designList();};
+$('dclose').onclick=()=>{$('designs').hidden=true;};
+$('dsave').onclick=async()=>{const n=$('dname').value.trim(),same=doc.design&&n==doc.design.name;if(await saveDesign(n,!same))designList();};
+// leaving with changes that are not saved to My designs: ask first (the app shows its own Leave / Stay box)
+addEventListener('beforeunload',e=>{if(designDirty()){e.preventDefault();e.returnValue='';}});
+setInterval(designBar,2000);
 // ---- import / export
 async function saveFile(name,text){
  try{const b=new Blob([text],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true;}catch(e){return false;}}
