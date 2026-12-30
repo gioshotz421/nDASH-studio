@@ -21,6 +21,8 @@
     knock:{s: 'knock',      title: 'KNOCK',     unit: 'deg'},
     speed:{s: 'speed',      title: 'SPEED',     unit: 'mph'},
     gear: {s: 'gear',       title: 'GEAR',      unit: ''},
+    odo:  {s: 'odo_total',  title: 'ODOMETER',  unit: 'mi'},
+    trip: {s: 'odo_trip',   title: 'TRIP',      unit: 'mi'},
     fuel: {s: 'fuel_level', title: 'FUEL',      unit: '%'},
   };
   const PALS = {classic: ['#2fd45f', '#ffc400', '#ff3b30', '#3f7dff'], grabber: ['#1e90ff', '#ffffff', '#ff3b30', '#1e90ff'], ice: ['#22e0ff', '#3f7dff', '#b14cff', '#ffffff'], heat: ['#ffe600', '#ff8a00', '#ff2020', '#ffffff'], neon: ['#b6ff1a', '#ff3fa4', '#9b3dff', '#22e0ff'], red: ['#ff3b30', '#ff3b30', '#ff3b30', '#ffffff'], white: ['#ffffff', '#ffb000', '#ff3b30', '#ff3b30']};
@@ -155,6 +157,18 @@
             a.cv_font = cfont(i, 'digits', want * 0.7 / Math.max(0.3, e.digitTop - e.digitBottom)).name;
             a.ct_font = cfont(i, 'text', d * 0.105).name;
           }
+        } else if (i.type === 'analog') {
+          // an analog dial with the user's own face, marks, needle and rim colors. Same scale rule as the Studio (analogScale).
+          const d = Math.min(W, H), span = (+i.max - +i.min) || 1, rpmLike = c.s === 'rpm' && span >= 2000;
+          let ticks, every, div = 1;
+          if (rpmLike) { const m = span > 10000 ? 1000 : 500; ticks = Math.min(60, Math.round(span / m) + 1); every = m === 500 ? 2 : 1; div = 1000; }
+          else { const nice = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]; const maj = nice.find((q) => span / q <= 9) || 1000, mi = maj >= 2 ? maj / 2 : maj; ticks = Math.min(80, Math.round(span / mi) + 1); every = mi === maj ? 1 : 2; }
+          const tk = hex(i.tick, '#1c1f24'), big = d >= 260;
+          w.push(Object.assign({type: 'dial'}, {x: x + Math.round((W - d) / 2), y: y + Math.round((H - d) / 2), w: d}, common, {
+            angle: 270, rotation: 135, ticks, major_every: every, label_div: div, bezel_color: hex(i.bezel, '#3a3f47'), bezel_w: Math.max(4, Math.round(d * 0.035)),
+            tick_color: tk, minor_color: tk, label_color: tk, label_font: big ? 'barlowd_36' : 'barlowd_30', bg_color: hex(i.fill, '#efece3'),
+            needle_color: hex(i.color, '#e8590c'), needle_width: Math.min(30, Math.max(3, Math.round(d * 0.018))), show_hub: true, hub_d: Math.max(10, Math.round(d * 0.07)),
+            center_value: false, center_text: String(i.label || '').slice(0, 15), ct_font: txf(d * 0.07), ct_color: tk, ct_dy: Math.round(d * 0.18), zone_w: Math.max(4, Math.round(d * 0.03))}));
         } else if (i.type === 'sweep') {
           const st = i.style || 'curve', mark = c.s === 'rpm', rtl = i.dir === 'rtl';
           const span = (+i.max - +i.min) || 1, bg = hex(sc.bg, '#000000');
@@ -171,7 +185,7 @@
           if (!mark) sw.mark_step = 0;
           w.push(sw);
         } else if (i.type === 'shift') {
-          const n = Math.max(4, Math.min(24, Math.round(+i.count || 12))), pl = PALS[i.pal] || PALS.classic;
+          const n = Math.max(4, Math.min(24, Math.round(+i.count || 12))), pl = i.pal === 'custom' ? [i.p1, i.p2, i.p3, i.p4].map((c, k) => hex(c, PALS.classic[k])) : (PALS[i.pal] || PALS.classic);
           w.push(Object.assign({type: 'lights'}, base, common, {look: LOOKS[i.look] ? i.look : 'dots', count: n, start: +i.start, shift: +i.shift, p1: pl[0], p2: pl[1], p3: pl[2], p4: pl[3]}));
         }
       }
@@ -186,6 +200,8 @@
     const layout = {version: 1, signals, screens};
     const gr = doc.gear;
     if (gr && Array.isArray(gr.ratios) && +gr.axle > 0 && +gr.tire > 0) layout.gear = {ratios: gr.ratios.map(Number).filter((x) => x > 0.1).slice(0, 8), axle: +gr.axle, tire: +gr.tire};
+    // the odometer is set only when the user typed a mileage (rev counts the times)
+    if (doc.odo && +doc.odo.rev > 0 && +doc.odo.miles >= 0) layout.odo = {miles: +doc.odo.miles, rev: Math.floor(+doc.odo.rev)};
     const size = JSON.stringify(layout).length;
     if (size > 24576) warn.push(`layout is ${size} bytes, the dash stores up to 24576`);
     return {layout, warnings: warn, size, fonts: [...needFonts.values()], pictures: usedPics};

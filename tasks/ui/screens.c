@@ -3,6 +3,7 @@
 #include "fonts.h"
 #include "images.h"
 #include "src/misc/cache/instance/lv_image_cache.h"
+#include "odometer.h"
 #include "overlay.h"
 #include "pdm.h"
 #include "settings.h"
@@ -1095,6 +1096,9 @@ void lnd_screens_update(void)
   }
 }
 
+#define TRIP_TAPS 5
+#define TRIP_TAP_GAP_US 1500000  // taps further apart than this start a new count
+
 void lnd_screens_tap(int x, int y)
 {
   if (s_screen == NULL)
@@ -1104,7 +1108,27 @@ void lnd_screens_tap(int x, int y)
   for (int i = 0; i < s_screen->w_count; i++)
   {
     const lnd_widget_t *c = s_screen->w[i].cfg;
-    if (c->type != LND_WIDGET_PDM || x < c->x || x >= (int)c->x + c->w || y < c->y || y >= (int)c->y + c->h)
+    const bool hit = !(x < c->x || x >= (int)c->x + c->w || y < c->y || y >= (int)c->y + c->h);
+    if (hit && strcmp(c->signal, "odo_trip") == 0)
+    {
+      // five quick taps on the trip number set it back to zero
+      static int s_trip_taps;
+      static int64_t s_trip_last_us;
+      const int64_t now = esp_timer_get_time();
+      if (now - s_trip_last_us > TRIP_TAP_GAP_US)
+      {
+        s_trip_taps = 0;
+      }
+      s_trip_last_us = now;
+      if (++s_trip_taps >= TRIP_TAPS)
+      {
+        s_trip_taps = 0;
+        lnd_odo_reset_trip();
+        lnd_ui_toast("Trip reset");
+      }
+      return;
+    }
+    if (c->type != LND_WIDGET_PDM || !hit)
     {
       continue;
     }

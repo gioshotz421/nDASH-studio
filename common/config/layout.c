@@ -606,6 +606,23 @@ static bool parse(const char *json, lnd_layout_t *l)
     }
   }
 
+  {
+    const cJSON *oj = cJSON_GetObjectItemCaseSensitive(root, "odo");
+    l->odo.has = false;
+    if (cJSON_IsObject(oj))
+    {
+      float miles = -1.0f, rev = 0.0f;
+      get_float(oj, "miles", &miles);
+      get_float(oj, "rev", &rev);
+      if (miles >= 0.0f && miles < 1e7f)
+      {
+        l->odo.has = true;
+        l->odo.miles = miles;
+        l->odo.rev = (uint32_t)(rev > 0.0f ? rev : 0.0f);
+      }
+    }
+  }
+
   const cJSON *sigs = cJSON_GetObjectItemCaseSensitive(root, "signals");
   const cJSON *it;
   cJSON_ArrayForEach(it, sigs)
@@ -750,6 +767,13 @@ void lnd_layout_get_gear(lnd_gear_cfg_t *out)
 {
   xSemaphoreTake(s_mutex, portMAX_DELAY);
   *out = s_layout.gear;
+  xSemaphoreGive(s_mutex);
+}
+
+void lnd_layout_get_odo(lnd_odo_cfg_t *out)
+{
+  xSemaphoreTake(s_mutex, portMAX_DELAY);
+  *out = s_layout.odo;
   xSemaphoreGive(s_mutex);
 }
 

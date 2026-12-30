@@ -15,14 +15,14 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAGElEQVQYV2P8z8Dwn4E
   const errors = [];
   try {
     await sleep(1500);
-    srv = server.create({ appDir: path.join(__dirname, '..'), wwwDir: path.join(__dirname, '..', 'dash-www'), host: '127.0.0.1', version: 'test' });
+    srv = server.create({ appDir: path.join(__dirname, '..'), wwwDir: path.join(__dirname, '..', 'dash-www'), host: '127.0.0.1', version: 'test', dataDir: require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'smst-')) });
     srv.setPort(MOCK_PORT);
     await srv.listen();
     browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
     const page = await browser.newPage();
     await page.setViewport({ width: 1400, height: 900 });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-    page.on('response', (r) => { if (r.status() >= 400) errors.push('http ' + r.status() + ' ' + r.url()); });
+    page.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('favicon.ico')) errors.push('http ' + r.status() + ' ' + r.url()); });
     await page.goto(srv.url(), { waitUntil: 'load' });
     await page.goto(srv.url().replace(/\/\?t=.*/, '/studio/StreetModStudio.html'), { waitUntil: 'load' });
     assert.strictEqual(await page.title(), 'StreetModStudio'); console.log('ok title');

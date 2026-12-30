@@ -83,6 +83,25 @@ function create(opts) {
       await ping();
       return send(res, 200, { host: state.host, connected: state.up, status: state.status, platform: process.platform, app: opts.version || '' });
     }
+    // The Studio's working document, kept on disk (browser storage is tied to this run's random port, so it was lost on exit).
+    if (p === '/app/store') {
+      if (!opts.dataDir) return send(res, 404, 'No storage folder');
+      const file = path.join(opts.dataDir, 'studio-doc.json');
+      if (req.method === 'GET') {
+        let text = '';
+        try { text = fs.readFileSync(file, 'utf8'); } catch (e) { try { text = fs.readFileSync(file + '.bak', 'utf8'); } catch (e2) { /* nothing saved yet */ } }
+        return send(res, text ? 200 : 204, text || '', 'application/json');
+      }
+      if (req.method === 'PUT' || req.method === 'POST') {
+        const body = await readBody(req, 60e6);
+        try { JSON.parse(body.toString()); } catch (e) { return send(res, 400, 'Not JSON'); }
+        fs.mkdirSync(opts.dataDir, { recursive: true });
+        try { fs.copyFileSync(file, file + '.bak'); } catch (e) { /* first save */ }
+        fs.writeFileSync(file + '.tmp', body);
+        fs.renameSync(file + '.tmp', file);
+        return send(res, 200, { ok: true });
+      }
+    }
     if (p === '/app/dash' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req, 2000)).toString() || '{}');
       const host = String(b.host || '').trim();

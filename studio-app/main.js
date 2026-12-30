@@ -21,6 +21,7 @@ app.whenReady().then(async () => {
     wwwDir: path.join(__dirname, 'dash-www'),
     host: saved.host || '192.168.4.1',
     version: app.getVersion(),
+    dataDir: path.join(app.getPath('userData'), 'work'),
     saveHost: (host) => saveSettings(Object.assign(loadSettings(), { host }))
   });
   await srv.listen();

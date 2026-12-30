@@ -256,10 +256,18 @@ typedef struct {
   float tire;  // diameter, inches
 } lnd_gear_cfg_t;
 
+// The odometer the layout asks for ("odo": {"miles": 118484.3, "rev": 3}). It is taken once for every new "rev" number.
+typedef struct {
+  bool has;
+  float miles;
+  uint32_t rev;
+} lnd_odo_cfg_t;
+
 typedef struct {
   uint8_t signal_count;
   lnd_signal_def_t signals[LND_LAYOUT_MAX_SIGNALS];
   lnd_gear_cfg_t gear;
+  lnd_odo_cfg_t odo;
   uint8_t count; // screens
   lnd_screen_t screens[LND_UI_MAX_SCREENS];
 } lnd_layout_t;
@@ -273,6 +281,9 @@ void lnd_layout_init(void);
 
 // The gear settings of the current layout (T-45, 3.73, 25.6 in tire if the layout has none).
 void lnd_layout_get_gear(lnd_gear_cfg_t *out);
+
+// The odometer setting of the current layout (has = false when it has none).
+void lnd_layout_get_odo(lnd_odo_cfg_t *out);
 
 // A copy of the current layout (it can change on the fly, do not keep a pointer).
 // The structure is big: put it on the heap.

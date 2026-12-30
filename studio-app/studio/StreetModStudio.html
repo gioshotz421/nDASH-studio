@@ -140,6 +140,8 @@ const CH = {
  knock:{n:'Knock retard',u:'°',min:0,max:10,d:1,can:{id:1515,byte:6,len:1,signed:false,div:10}},
  speed:{n:'Speed',u:'mph',min:0,max:160,d:0,can:{id:1516,byte:0,len:2,signed:false,div:10,scale:2.23694}},
  gear:{n:'Gear',u:'',min:0,max:6,d:0,calc:'rpm+speed'},
+ odo:{n:'Odometer',u:'mi',min:0,max:999999,d:0,nosim:1},
+ trip:{n:'Trip',u:'mi',min:0,max:9999,d:1,nosim:1},
  fuel:{n:'Fuel',u:'%',min:0,max:100,d:0,adc:{chip:'ADS1115',input:3},a:{wl:20,cl:10}},
  left:{n:'Left turn',u:'',min:0,max:1,d:0,adc:{chip:'ADS1115',input:0}},
  right:{n:'Right turn',u:'',min:0,max:1,d:0,adc:{chip:'ADS1115',input:1}},
@@ -157,17 +159,17 @@ const GRAD0=['#1ea7e8','#22b14c','#fff200','#ff7f27','#ed1c24','#a349a4'];
 let gN=0;
 const SWEEPS={hockey:'Hockey stick',ring:'Round with glow',curve:'Curve',bar:'Straight bar',blocks:'Blocks',ramp:'Rising ramp',arch:'Arched blocks',split:'Center split'};
 const LOOKS={dots:'Round LEDs',squares:'Square LEDs',pills:'Pills',rising:'Rising bars',slants:'Slanted',center:'Outside in'};
-const PALS={classic:['Green / yellow / red','#2fd45f','#ffc400','#ff3b30','#3f7dff'],grabber:['Bright blue / white / red','#1e90ff','#ffffff','#ff3b30','#1e90ff'],ice:['Cyan / blue / purple','#22e0ff','#3f7dff','#b14cff','#ffffff'],heat:['Yellow / orange / red','#ffe600','#ff8a00','#ff2020','#ffffff'],neon:['Lime / pink / purple','#b6ff1a','#ff3fa4','#9b3dff','#22e0ff'],red:['All red','#ff3b30','#ff3b30','#ff3b30','#ffffff'],white:['White / amber / red','#ffffff','#ffb000','#ff3b30','#ff3b30']};
-const TYPES = {number:['Number tile',190,110],bar:['Horizontal bar',300,80],vbar:['Vertical bar',90,240],arc:['Round gauge',240,220],sweep:['RPM sweep',780,210],shift:['Shift lights',760,60],lamp:['Indicator light',90,70],text:['Text label',200,50],picture:['Picture',200,120]};
+const PALS={custom:['My colors','#2fd45f','#ffc400','#ff3b30','#3f7dff'],classic:['Green / yellow / red','#2fd45f','#ffc400','#ff3b30','#3f7dff'],grabber:['Bright blue / white / red','#1e90ff','#ffffff','#ff3b30','#1e90ff'],ice:['Cyan / blue / purple','#22e0ff','#3f7dff','#b14cff','#ffffff'],heat:['Yellow / orange / red','#ffe600','#ff8a00','#ff2020','#ffffff'],neon:['Lime / pink / purple','#b6ff1a','#ff3fa4','#9b3dff','#22e0ff'],red:['All red','#ff3b30','#ff3b30','#ff3b30','#ffffff'],white:['White / amber / red','#ffffff','#ffb000','#ff3b30','#ff3b30']};
+const TYPES = {number:['Number tile',190,110],bar:['Horizontal bar',300,80],vbar:['Vertical bar',90,240],arc:['Round gauge',240,220],analog:['Analog gauge',340,340],sweep:['RPM sweep',780,210],shift:['Shift lights',760,60],lamp:['Indicator light',90,70],text:['Text label',200,50],picture:['Picture',200,120]};
 let uid=1;
 function make(type,ch,x,y,w,h,extra){
  const c=CH[ch]||{};
  return Object.assign({id:'w'+(uid++),type,ch,x,y,w:w||TYPES[type][1],h:h||TYPES[type][2],label:type=='text'?'TEXT':c.n,min:c.min,max:c.max,dec:c.d,
-  color:'#ffffff',fill:'#0d1014',style:'curve',fm:'solid',dir:'ltr',g1:GRAD0[0],g2:GRAD0[1],g3:GRAD0[2],g4:GRAD0[3],g5:GRAD0[4],g6:GRAD0[5],look:'dots',pal:'classic',count:12,wl:null,cl:null,wh:null,ch_:null,gate:'',gv:0,start:4000,shift:5900},
+  color:type=='analog'?'#e8590c':'#ffffff',fill:type=='analog'?'#efece3':'#0d1014',tick:'#1c1f24',bezel:type=='analog'?'#3a3f47':'#2b323b',style:'curve',fm:'solid',dir:'ltr',g1:GRAD0[0],g2:GRAD0[1],g3:GRAD0[2],g4:GRAD0[3],g5:GRAD0[4],g6:GRAD0[5],look:'dots',pal:'classic',p1:'#2fd45f',p2:'#ffc400',p3:'#ff3b30',p4:'#3f7dff',count:12,wl:null,cl:null,wh:null,ch_:null,gate:'',gv:0,start:4000,shift:5900},
   c.a?{wl:c.a.wl??null,cl:c.a.cl??null,wh:c.a.wh??null,ch_:c.a.ch??null,gate:c.a.gate||'',gv:c.a.gv||0}:{},
   ch=='rpm'?{wh:5700,ch_:6100}:{},extra||{});
 }
-function defaults(){uid=1;return {format:'ms3-dash-layout',version:1,gear:JSON.parse(JSON.stringify(GEAR0)),screens:[
+function defaults(){uid=1;return {format:'ms3-dash-layout',version:1,gear:JSON.parse(JSON.stringify(GEAR0)),odo:{miles:0,rev:0},screens:[
  {name:'Autocross',bg:'#000000',items:[
   make('shift','rpm',20,14,760,64),
   make('number','rpm',130,88,540,250,{label:'RPM'}),
@@ -188,10 +190,16 @@ function defaults(){uid=1;return {format:'ms3-dash-layout',version:1,gear:JSON.p
 let doc=defaults(), cur=0, sel=null, hist=[], fut=[];
 function valid(d){return d&&Array.isArray(d.screens)&&d.screens.length&&d.screens.every(s=>s&&Array.isArray(s.items)&&s.items.every(i=>i&&TYPES[i.type]&&(i.type=='text'||i.type=='picture'||CH[i.ch])&&['x','y','w','h'].every(k=>Number.isFinite(i[k]))));}
 function cleanGear(g){const n=(v,f)=>Number.isFinite(+v)&&+v>0?+v:f;return {ratios:GEAR0.ratios.map((x,k)=>n(g?.ratios?.[k],x)),axle:n(g?.axle,GEAR0.axle),tire:n(g?.tire,GEAR0.tire)};}
-function clean(d){uid=1;return {format:'ms3-dash-layout',version:1,gear:cleanGear(d.gear),screens:d.screens.map(s=>({name:String(s.name||'Screen'),bg:/^#[0-9a-f]{6}$/i.test(s.bg)?s.bg:'#000000',
- items:s.items.map(i=>Object.assign(make(i.type,i.ch,i.x,i.y,i.w,i.h),i,{id:'w'+(uid++),color:/^#[0-9a-f]{6}$/i.test(i.color)?i.color:'#ffffff',fill:/^#[0-9a-f]{6}$/i.test(i.fill)?i.fill:'#0d1014'},Object.fromEntries(GRAD0.map((g,k)=>['g'+(k+1),/^#[0-9a-f]{6}$/i.test(i['g'+(k+1)])?i['g'+(k+1)]:g]))))}))};}
+function cleanOdo(o){const m=+o?.miles,r=+o?.rev;return {miles:Number.isFinite(m)&&m>=0&&m<1e7?Math.round(m*10)/10:0,rev:Number.isFinite(r)&&r>0?Math.min(Math.floor(r),1e6):0};}
+function clean(d){uid=1;return {format:'ms3-dash-layout',version:1,gear:cleanGear(d.gear),odo:cleanOdo(d.odo),screens:d.screens.map(s=>({name:String(s.name||'Screen'),bg:/^#[0-9a-f]{6}$/i.test(s.bg)?s.bg:'#000000',
+ items:s.items.map(i=>Object.assign(make(i.type,i.ch,i.x,i.y,i.w,i.h),i,{id:'w'+(uid++),...Object.fromEntries(['p1','p2','p3','p4'].map((k,q)=>[k,/^#[0-9a-f]{6}$/i.test(i[k])?i[k]:['#2fd45f','#ffc400','#ff3b30','#3f7dff'][q]])),tick:/^#[0-9a-f]{6}$/i.test(i.tick)?i.tick:'#1c1f24',bezel:/^#[0-9a-f]{6}$/i.test(i.bezel)?i.bezel:'#2b323b',color:/^#[0-9a-f]{6}$/i.test(i.color)?i.color:'#ffffff',fill:/^#[0-9a-f]{6}$/i.test(i.fill)?i.fill:'#0d1014'},Object.fromEntries(GRAD0.map((g,k)=>['g'+(k+1),/^#[0-9a-f]{6}$/i.test(i['g'+(k+1)])?i['g'+(k+1)]:g]))))}))};}
 try{const s=JSON.parse((localStorage.getItem('streetmodstudio')||localStorage.getItem('dash')));if(valid(s))doc=clean(s);}catch(e){}
-const persist=()=>{try{localStorage.setItem('streetmodstudio',JSON.stringify(doc));}catch(e){}};
+let diskTimer=0,diskOn=false,diskFail=false;
+async function saveDisk(){diskTimer=0;if(!diskOn)return;try{const r=await fetch('/app/store',{method:'PUT',body:JSON.stringify(doc),keepalive:true});diskFail=!r.ok;}catch(e){diskFail=true;}}
+const persist=()=>{try{localStorage.setItem('streetmodstudio',JSON.stringify(doc));}catch(e){}if(diskOn){clearTimeout(diskTimer);diskTimer=setTimeout(saveDisk,500);}};
+// leaving the app or the page: write at once, do not wait for the timer
+addEventListener('pagehide',()=>{if(diskOn&&diskTimer){clearTimeout(diskTimer);saveDisk();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&diskOn&&diskTimer){clearTimeout(diskTimer);saveDisk();}});
 const snap=()=>{hist.push(JSON.stringify(doc));if(hist.length>80)hist.shift();fut=[];syncHist();};
 const syncHist=()=>{$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;};
 const $=id=>document.getElementById(id);
@@ -200,7 +208,7 @@ const scr=()=>doc.screens[cur], item=()=>scr().items.find(i=>i.id==sel);
 const say=t=>{$('msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',5000);};
 
 // ---- simulated data
-let V={rpm:900,clt:192,tps:0,map:38,iat:105,adv:18,pw:2.4,afr:14.7,afrt:14.7,ego:100,batt:14.1,knock:0,speed:0,gear:0,fuel:62,left:0,right:0,high:0}, t=0, paused=false;
+let V={rpm:900,clt:192,tps:0,map:38,iat:105,adv:18,pw:2.4,afr:14.7,afrt:14.7,ego:100,batt:14.1,knock:0,speed:0,gear:0,odo:0,trip:12.3,fuel:62,left:0,right:0,high:0}, t=0, paused=false;
 function sim(dt){
  const m=$('scenario').value; if(m=='manual'||paused)return; t+=dt;
  if(m=='idle'){Object.assign(V,{rpm:860+40*Math.sin(t*3),tps:0,map:38,afr:14.6+.2*Math.sin(t*2),afrt:14.7,clt:192,iat:104,batt:14.1,adv:18,pw:2.4,speed:0,ego:100,knock:0});return;}
@@ -225,6 +233,9 @@ function level(i,v){
  return 0;
 }
 
+// ---- analog gauge scale: ticks every minor step, a label on every second one (the same rule is in studio_to_ndash.js)
+function analogScale(ch,lo,hi){const span=(+hi-+lo)||1;if(ch=='rpm'&&span>=2000){const m=span>10000?1000:500;return {ticks:Math.min(60,Math.round(span/m)+1),every:m==500?2:1,div:1000};}
+ const nice=[1,2,5,10,20,25,50,100,200,500,1000];let maj=nice.find(x=>span/x<=9)||1000;const mi=maj>=2?maj/2:maj;return {ticks:Math.min(80,Math.round(span/mi)+1),every:mi==maj?1:2,div:1};}
 // ---- widget drawing
 const DEFF='Barlow Condensed, Arial Narrow, sans-serif';let FF=DEFF;
 function txt(x,y,s,size,fill,anchor,wt){return `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor||'middle'}" font-weight="${wt||600}" font-family="${FF}" style="font-variant-numeric:tabular-nums">${esc(s)}</text>`;}
@@ -246,7 +257,7 @@ function draw(i){
   return `<svg viewBox="0 0 ${w} ${h}"><rect x="1.5" y="1.5" width="${w-3}" height="${h-3}" rx="8" fill="${bx}" stroke="${ln}" stroke-width="2"/>${txt(12,Math.min(28,h*.22)+2,cap,Math.min(24,h*.19),lb,'start')}${txt(w/2,h*.88,v?v:'-',Math.min(h*.78,w*.9),col,'middle',700)}</svg>`;
  }
  if(i.type=='shift'){
-  const lk=LOOKS[i.look]?i.look:'dots',pl=PALS[i.pal]||PALS.classic,n=Math.max(4,Math.min(24,Math.round(+i.count)||12));
+  const lk=LOOKS[i.look]?i.look:'dots',pl=i.pal=='custom'?['',i.p1,i.p2,i.p3,i.p4]:(PALS[i.pal]||PALS.classic),n=Math.max(4,Math.min(24,Math.round(+i.count)||12));
   const a=+i.start,b=+i.shift,flash=v>=b,off=flash&&Math.floor(performance.now()/90)%2,cw=w/n,half=Math.ceil(n/2);
   for(let k=0;k<n;k++){
    const st=lk=='center'?Math.min(k,n-1-k):k,tot=lk=='center'?half:n,p=st/tot;
@@ -336,6 +347,15 @@ function draw(i){
    +txt(w/2,24,cap,Math.min(20,w/Math.max(4,cap.length)*1.9),lb)
    +`<rect x="${w*.25}" y="${top}" width="${w*.5}" height="${tr}" rx="4" fill="#1b2027"/><rect x="${w*.25}" y="${top+tr*(1-f)}" width="${w*.5}" height="${tr*f}" rx="4" fill="${c}"/>`
    +txt(w/2,h-12,s,Math.min(32,w*.36),c,'middle',700);
+ }else if(i.type=='analog'){
+  const cx=w/2,cy=h/2,R=Math.min(w,h)/2-2,A=135*Math.PI/180,S=270*Math.PI/180,sc=analogScale(i.ch,lo,hi),T=/^#[0-9a-f]{6}$/i.test(i.tick)?i.tick:'#1c1f24',nd=/^#[0-9a-f]{6}$/i.test(i.color)?i.color:'#e8590c';
+  o=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${/^#[0-9a-f]{6}$/i.test(i.bezel)?i.bezel:'#3a3f47'}"/><circle cx="${cx}" cy="${cy}" r="${R*.93}" fill="${/^#[0-9a-f]{6}$/i.test(i.fill)?i.fill:'#efece3'}"/>`;
+  const pos=(p,r)=>[cx+r*Math.cos(A+S*p),cy+r*Math.sin(A+S*p)];
+  if(i.ch_!==null&&i.ch_!==undefined){const z=Math.max(0,Math.min(.999,(i.ch_-lo)/((hi-lo)||1)));const [x1,y1]=pos(z,R*.86),[x2,y2]=pos(1,R*.86);o+=`<path d="M${x1} ${y1}A${R*.86} ${R*.86} 0 ${S*(1-z)>Math.PI?1:0} 1 ${x2} ${y2}" fill="none" stroke="#d62828" stroke-width="${R*.045}"/>`;}
+  for(let k=0;k<sc.ticks;k++){const p=sc.ticks>1?k/(sc.ticks-1):0,maj=k%sc.every==0,[x1,y1]=pos(p,R*.8),[x2,y2]=pos(p,R*(maj?.68:.74));o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${T}" stroke-width="${maj?R*.025:R*.012}"/>`;
+   if(maj){const [lx,ly]=pos(p,R*.55),v=((+lo)+((+hi)-(+lo))*p)/sc.div;o+=txt(lx,ly+R*.045,(Math.abs(v-Math.round(v))<.05?Math.round(v):v.toFixed(1)),R*.13,T,'middle',700);}}
+  const fr=Math.max(0,Math.min(1,((+v)-lo)/((hi-lo)||1))),[nx,ny]=pos(fr,R*.74),[bx,by]=pos(fr+.5,R*.14);
+  o+=txt(cx,cy+R*.42,cap,R*.1,T,'middle',600)+`<line x1="${bx}" y1="${by}" x2="${nx}" y2="${ny}" stroke="${nd}" stroke-width="${R*.04}" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="${R*.08}" fill="${T}"/>`;
  }else{
   const cx=w/2,cy=h*.53,R=Math.min(w,h)*.43,sw=R*.15,A=135*Math.PI/180,S=270*Math.PI/180;
   const path=(p,q)=>{const x1=cx+R*Math.cos(A+S*p),y1=cy+R*Math.sin(A+S*p),x2=cx+R*Math.cos(A+S*q),y2=cy+R*Math.sin(A+S*q);return `M${x1} ${y1}A${R} ${R} 0 ${S*(q-p)>Math.PI?1:0} 1 ${x2} ${y2}`;};
@@ -428,6 +448,7 @@ for(const [n,f] of Object.entries(TEMPLATES)){const b=document.createElement('bu
 function inspect(){
  const P=$('insp'),i=item();
  if(!i){P.innerHTML=`<h2>Screen</h2>
+  <button id="s-analog">Add analog speedo, tach, trip and odometer</button>
   <label class="f">Name<input id="s-name" value="${esc(scr().name)}"></label>
   <label class="f">Background<input id="s-bg" type="color" value="${esc(scr().bg)}"></label>
   <div class="row"><button id="s-dup">Duplicate screen</button><button id="s-del" class="danger" ${doc.screens.length<2?'disabled':''}>Delete screen</button></div>
@@ -436,9 +457,14 @@ function inspect(){
   <div class="f2">${doc.gear.ratios.map((r,k)=>`<label class="f">Gear ${k+1} ratio<input data-g="${k}" type="number" step="0.01" value="${r}"></label>`).join('')}
   <label class="f">Rear axle<input data-g="axle" type="number" step="0.01" value="${doc.gear.axle}"></label>
   <label class="f">Tire diameter (in)<input data-g="tire" type="number" step="0.1" value="${doc.gear.tire}"></label></div>
+  <h2 style="margin-top:14px">Odometer</h2>
+  <label class="f">Current vehicle mileage<input id="s-odo" type="number" min="0" step="0.1" value="${doc.odo.miles}"></label>
+  <p class="hint">Type what your car's odometer reads now, then press Send to dash. The dash counts up from there using its own speed reading and keeps the number when the power is off. Change this number only when you want to set it again. Add an Odometer or Trip number from the channel list. Tap a Trip number 5 times to reset it.</p>
   <button id="s-reset">Restore starting layouts</button>
   <p class="hint">Your work saves in this browser. Use Export to keep a copy. Undo reverses a delete or reset.</p>`;
   P.querySelectorAll('[data-g]').forEach(el=>el.onchange=()=>{snap();const g=JSON.parse(JSON.stringify(doc.gear)),k=el.dataset.g;if(k=='axle'||k=='tire')g[k]=el.value;else g.ratios[k]=el.value;doc.gear=cleanGear(g);persist();inspect();});
+  $('s-odo').onchange=e=>{snap();doc.odo=cleanOdo({miles:e.target.value,rev:doc.odo.rev+1});persist();inspect();};
+  $('s-analog').onclick=()=>{snap();const it=scr().items;it.push(make('analog','speed',50,60,340,340,{label:'MPH',min:0,max:160,dec:0}),make('analog','rpm',410,60,340,340,{label:'RPM x1000',min:0,max:7000,dec:0,ch_:6100}),make('number','trip',210,412,180,60,{label:'TRIP'}),make('number','odo',410,412,180,60,{label:'ODO'}));sel=it[it.length-1].id;refresh();};
   $('s-name').onchange=e=>{snap();scr().name=e.target.value||'Screen';tabs();persist();};
   $('s-bg').onchange=e=>{snap();scr().bg=e.target.value;stage.style.background=scr().bg;persist();};
   $('s-dup').onclick=()=>{snap();const c=JSON.parse(JSON.stringify(scr()));c.name+=' copy';c.items.forEach(x=>x.id='w'+(uid++));doc.screens.push(c);cur=doc.screens.length-1;refresh();};
@@ -452,7 +478,8 @@ function inspect(){
  if(i.type!='text'&&i.type!='shift'&&i.type!='picture')h+=`<label class="f">Telemetry<select data-k="ch">${opt(0,i.ch)}</select></label>`;
  if(i.type=='sweep')h+=`<label class="f">Sweep style<select data-k="style">${Object.entries(SWEEPS).map(([k,n])=>`<option value="${k}" ${k==(i.style||'curve')?'selected':''}>${n}</option>`).join('')}</select></label>`;
  if(i.type=='sweep')h+=sel2('fm','Fill',FILLS,'solid')+sel2('dir','Sweep direction',i.style=='split'?{ltr:'Edges to center',rtl:'Center to edges'}:{ltr:'Left to right',rtl:'Right to left'},'ltr')+(i.fm=='grad'?`<div class="f2">${GRAD0.map((g,k)=>`<label class="f">Color ${k+1}<input data-k="g${k+1}" type="color" value="${esc(i['g'+(k+1)]||g)}"></label>`).join('')}</div>`:'');
- if(i.type=='shift')h+=sel2('look','Light style',LOOKS,'dots')+sel2('pal','Colors',PALS,'classic')+num('count','Number of lights (4–24)')+`<div class="f2">${num('start','First light (rpm)')}${num('shift','Flash at (rpm)')}</div>`;
+ if(i.type=='shift')h+=sel2('look','Light style',LOOKS,'dots')+sel2('pal','Colors',PALS,'classic')+`<div class="f2" id="shiftcols">${[['p1','Low'],['p2','Middle'],['p3','High'],['p4','Flash']].map(([k,l])=>`<label class="f">${l}<input data-k="${k}" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(i[k])?i[k]:'#ffffff')}"></label>`).join('')}</div><p class="hint">Pick any color. The lights go Low, Middle, High as the rpm rises, then all flash in the Flash color.</p>`+num('count','Number of lights (4–24)')+`<div class="f2">${num('start','First light (rpm)')}${num('shift','Flash at (rpm)')}</div>`;
+ else if(i.type=='analog')h+=`<label class="f">Label<input data-k="label" value="${esc(i.label)}"></label><div class="f2">${[['color','Needle'],['fill','Face'],['tick','Marks and numbers'],['bezel','Rim']].map(([k,l])=>`<label class="f">${l}<input data-k="${k}" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(i[k])?i[k]:'#ffffff')}"></label>`).join('')}</div><p class="hint">Set the face and marks to any colors you like. Use Red above below to mark a red zone on the scale.</p>`
  else if(i.type!='lamp'&&i.type!='picture')h+=`<label class="f">Label<input data-k="label" value="${esc(i.label)}"></label><label class="f">Color<input data-k="color" type="color" value="${esc(i.color)}"></label>`+(['number','bar','vbar'].includes(i.type)?`<label class="f">Box color<input data-k="fill" type="color" value="${esc(i.fill||'#0d1014')}"></label>`:'');
  if(!['text','shift','lamp','picture'].includes(i.type)){
   h+=`<div class="f2">${num('min','Scale min')}${num('max','Scale max')}</div>${num('dec','Decimal places')}
@@ -468,8 +495,10 @@ function inspect(){
   snap();const k=el.dataset.k;let v=el.value;
   if(el.type=='number'){if(['wh','ch_','wl','cl'].includes(k)&&v==='')v=null;else{v=parseFloat(v);if(!Number.isFinite(v))v=i[k]||0;}}
   if(k=='w')v=Math.max(40,v);if(k=='h')v=Math.max(30,v);
+  if(k=='pal'&&v!='custom'&&PALS[v])for(let q=1;q<=4;q++)i['p'+q]=PALS[v][q];
   if(k=='ch'){const n=make(i.type,v,i.x,i.y,i.w,i.h);uid--;Object.assign(i,n,{id:i.id,color:i.color,fill:i.fill,style:i.style});}else i[k]=v;
-  if(k=='style'&&v=='ring'){if(i.w>i.h){i.w=i.h=Math.min(380,Math.max(i.h,300));i.x=Math.min(i.x,800-i.w);i.y=Math.min(i.y,480-i.h);}}if(k=='font')loadFace(v).then(()=>{build();});build();persist();if(['ch','style','fm'].includes(k))inspect();});
+  if(k=='style'&&v=='ring'){if(i.w>i.h){i.w=i.h=Math.min(380,Math.max(i.h,300));i.x=Math.min(i.x,800-i.w);i.y=Math.min(i.y,480-i.h);}}if(k=='font')loadFace(v).then(()=>{build();});build();persist();if(/^p[1-4]$/.test(k)){i.pal='custom';const ps=P.querySelector('[data-k=pal]');if(ps)ps.value='custom';}if(['ch','style','fm','pal'].includes(k))inspect();});
+ P.querySelectorAll('input[data-k^=p][type=color]').forEach(el=>el.oninput=()=>{if(!/^p[1-4]$/.test(el.dataset.k))return;i[el.dataset.k]=el.value;i.pal='custom';build();});
  $('i-dup').onclick=()=>{snap();const c={...i,id:'w'+(uid++),x:Math.min(800-i.w,i.x+20),y:Math.min(480-i.h,i.y+20)};scr().items.push(c);sel=c.id;refresh();};
  $('i-front').onclick=()=>{snap();const a=scr().items;a.push(a.splice(a.indexOf(i),1)[0]);refresh();};
  $('i-del').onclick=()=>{snap();scr().items.splice(scr().items.indexOf(i),1);sel=null;refresh();};
@@ -507,8 +536,15 @@ async function appProbe(){
   const f=await fetch('/app/fonts');if(f.ok)APP.fonts=await f.json();
  }catch(e){return;}
  $('senddash').hidden=false;
+ try{ // the saved work of the last run lives on disk; the first run keeps what is on screen
+  const r=await fetch('/app/store',{cache:'no-store'});
+  if(r.status==200){const saved=JSON.parse(await r.text());if(valid(saved)){doc=clean(saved);sel=null;cur=0;}}
+  else if(r.status==204){diskOn=true;await saveDisk();}
+  diskOn=true;
+ }catch(e){diskOn=false;}
+ const hint=document.querySelector('header .hint');if(hint)hint.textContent='Saved automatically on this computer. Send to dash when ready.';
  await Promise.all(usedFonts().map(loadFace));
- build();inspect();
+ tabs();build();inspect();
 }
 
 // A picture file -> a data address small enough to keep in the layout (the dash screen is 800 x 480).
@@ -660,9 +696,9 @@ $('iofile').onchange=async e=>{const f=e.target.files[0];if(f)load(await f.text(
 
 // ---- simulator controls
 const S=$('sliders');
-for(const [k,c] of Object.entries(CH)){const l=document.createElement('label');l.innerHTML=`<span>${c.n}<b></b></span><input type="range" id="sim-${k}" min="${c.min}" max="${c.max}" step="${c.d?0.1:1}">`;
+for(const [k,c] of Object.entries(CH)){if(c.nosim)continue;const l=document.createElement('label');l.innerHTML=`<span>${c.n}<b></b></span><input type="range" id="sim-${k}" min="${c.min}" max="${c.max}" step="${c.d?0.1:1}">`;
  l.lastChild.oninput=e=>{$('scenario').value='manual';V[k]=+e.target.value;};S.append(l);}
-function sliders(){for(const l of S.children){const k=l.lastChild.id.slice(4);if(document.activeElement!==l.lastChild)l.lastChild.value=V[k];l.querySelector('b').textContent=V[k].toFixed(CH[k].d)+' '+CH[k].u;}}
+function sliders(){V.odo=doc.odo.miles;for(const l of S.children){const k=l.lastChild.id.slice(4);if(document.activeElement!==l.lastChild)l.lastChild.value=V[k];l.querySelector('b').textContent=V[k].toFixed(CH[k].d)+' '+CH[k].u;}}
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause';};
 $('scenario').onchange=()=>{t=0;paused=false;$('pause').textContent='Pause';};
 

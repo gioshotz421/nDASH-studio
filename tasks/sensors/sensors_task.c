@@ -1,6 +1,7 @@
 #include "sensors_task.h"
 #include "board.h"
 #include "layout.h"
+#include "odometer.h"
 #include "signals.h"
 
 #include <driver/i2c_master.h>
@@ -348,6 +349,15 @@ static void sensors_task(void *arg)
   lnd_layout_get_gear(&gear);
   uint32_t gear_gen = lnd_layout_generation();
 
+  lnd_odo_init();
+  {
+    lnd_odo_cfg_t oc;
+    lnd_layout_get_odo(&oc);
+    lnd_odo_apply_layout(oc.has, oc.miles, oc.rev);
+  }
+  int64_t odo_us = esp_timer_get_time();
+  const int speed_id = lnd_signal_id("speed");
+
   bool have_ads = false;
   bool primed = false;
   float slow = 0, fast = 0;
@@ -362,8 +372,18 @@ static void sensors_task(void *arg)
     {
       gear_gen = lnd_layout_generation();
       lnd_layout_get_gear(&gear);
+      lnd_odo_cfg_t oc;
+      lnd_layout_get_odo(&oc);
+      lnd_odo_apply_layout(oc.has, oc.miles, oc.rev);
     }
     gear_step(&gs, &gear);
+    {
+      const int64_t t = esp_timer_get_time();
+      float mph = 0;
+      const bool ok = !lnd_signal_sim_is_enabled() && lnd_signal_get(speed_id, &mph);
+      lnd_odo_step(mph, ok, (float)(t - odo_us) / 1e6f);
+      odo_us = t;
+    }
 
     // fuel, every SAMPLE_MS
     if ((tick++ % (SAMPLE_MS / 50)) == 0)
